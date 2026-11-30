@@ -40,11 +40,13 @@ input[type=number]{width:80px}
 .err{color:var(--neg);white-space:pre-wrap;font-size:13px}
 .empty{color:var(--mut);padding:10px 0}
 /* Navigation Tabs */
-.tabs{display:inline-flex;background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:3px;gap:3px}
-.tab{border:none;background:transparent;padding:5px 14px;border-radius:6px;font-weight:500;color:var(--mut);transition:background .15s,color .15s}
+.tabs{display:inline-flex;background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:3px;gap:3px;flex-wrap:wrap}
+.tab{border:none;background:transparent;padding:5px 12px;border-radius:6px;font-weight:500;color:var(--mut);transition:background .15s,color .15s;display:inline-flex;align-items:center;gap:5px}
 .tab:hover{color:var(--tx)}
 .tab.active{background:var(--acc);color:#fff;font-weight:600}
 @media(prefers-color-scheme:dark){.tab.active{color:#06201d}}
+.tab-cnt{font-size:11px;padding:1px 6px;border-radius:99px;background:var(--bg);color:var(--tx);font-weight:600}
+.tab.active .tab-cnt{background:rgba(255,255,255,.22);color:inherit}
 /* Badges & Pills */
 .badge{display:inline-block;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;background:var(--bg);border:1px solid var(--bd);color:var(--mut);vertical-align:middle;margin-left:4px}
 .badge.foil{border-color:var(--acc);color:var(--acc)}
@@ -62,6 +64,47 @@ input[type=number]{width:80px}
 @media(prefers-color-scheme:dark){.seg-btns button.on{color:#06201d}}
 /* Custom Confirm Banner */
 .confirm-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--bg);border:1px solid var(--neg);border-radius:8px;padding:10px 12px;margin-top:12px;font-size:14px}
+/* My Cards Visual Gallery */
+.gallery-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:14px}
+.gallery-toolbar input[type=search]{min-width:190px;flex:1}
+.card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:14px}
+@media(max-width:440px){.card-grid{grid-template-columns:repeat(2,1fr);gap:10px}}
+.mtg-tile{background:var(--card);border:1px solid var(--bd);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;transition:transform .15s,border-color .15s}
+.mtg-tile:hover{transform:translateY(-2px);border-color:var(--acc)}
+.mtg-art{position:relative;aspect-ratio:488/680;background:var(--bg);cursor:pointer;overflow:hidden}
+.mtg-art img{width:100%;height:100%;object-fit:cover;display:block}
+.foil-sheen{position:absolute;inset:0;pointer-events:none;background:linear-gradient(125deg,rgba(255,255,255,0) 20%,rgba(255,220,245,.22) 38%,rgba(130,245,255,.26) 50%,rgba(255,245,170,.22) 62%,rgba(255,255,255,0) 80%);mix-blend-mode:screen}
+.tile-qty{position:absolute;top:7px;left:7px;background:rgba(15,20,26,.84);color:#fff;font-size:12px;font-weight:700;padding:2px 7px;border-radius:6px;backdrop-filter:blur(4px)}
+.tile-foil{position:absolute;top:7px;right:7px;background:linear-gradient(135deg,#0f766e,#2563eb);color:#fff;font-size:10px;font-weight:700;padding:2px 6px;border-radius:5px;letter-spacing:.3px;text-transform:uppercase}
+.tile-flip{position:absolute;bottom:7px;right:7px;width:28px;height:28px;border-radius:50%;background:rgba(15,20,26,.82);color:#fff;border:1px solid rgba(255,255,255,.25);display:flex;align-items:center;justify-content:center;padding:0;font-size:14px}
+.tile-flip:hover{background:var(--acc);border-color:var(--acc);color:#fff}
+.tile-meta{padding:9px 10px;display:flex;flex-direction:column;gap:3px;flex:1}
+.tile-name{font-weight:600;font-size:13px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+.tile-sub{font-size:11px;color:var(--mut);display:flex;justify-content:space-between;align-items:center;gap:4px}
+.tile-price{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:auto;padding-top:3px;display:flex;justify-content:space-between;align-items:baseline}
+/* Lightbox Modal */
+.modal-backdrop{position:fixed;inset:0;background:rgba(10,14,18,.76);backdrop-filter:blur(3px);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px}
+.modal-box{background:var(--card);border:1px solid var(--bd);border-radius:12px;max-width:640px;width:100%;max-height:92vh;overflow-y:auto;padding:18px;box-shadow:0 16px 40px rgba(0,0,0,.35)}
+.modal-grid{display:grid;grid-template-columns:250px 1fr;gap:18px;align-items:start}
+@media(max-width:580px){.modal-grid{grid-template-columns:1fr}}
+.modal-art{position:relative;aspect-ratio:488/680;border-radius:11px;overflow:hidden;background:var(--bg);max-width:270px;margin:0 auto;width:100%}
+.modal-art img{width:100%;height:100%;object-fit:cover;display:block}
+.draft-pill{display:inline-block;font-size:12px;padding:3px 9px;border-radius:99px;background:var(--bg);border:1px solid var(--bd);color:var(--tx);cursor:pointer;margin:2px 4px 2px 0}
+.draft-pill:hover{border-color:var(--acc);color:var(--acc)}
+/* Discreet Collapsible Sync & Backup Bar */
+details.sync-drawer{background:var(--card);border:1px solid var(--bd);border-radius:10px;margin-top:20px;font-size:13px;color:var(--mut)}
+details.sync-drawer summary{list-style:none;cursor:pointer;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;user-select:none}
+details.sync-drawer summary::-webkit-details-marker{display:none}
+details.sync-drawer summary:hover{color:var(--tx)}
+.sync-title{font-weight:500;display:inline-flex;align-items:center;gap:6px}
+.sync-chev{font-size:11px;transition:transform .15s;display:inline-block}
+details.sync-drawer[open] .sync-chev{transform:rotate(90deg)}
+details.sync-drawer[open] summary{border-bottom:1px solid var(--bd);color:var(--tx)}
+.sync-body{padding:14px;color:var(--tx)}
+.sync-pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--bg);border:1px solid var(--bd);color:var(--mut)}
+.sync-pill.ok{color:var(--pos);border-color:color-mix(in srgb,var(--pos) 35%,var(--bd))}
+.sync-pill.err{color:var(--neg);border-color:color-mix(in srgb,var(--neg) 35%,var(--bd))}
+.sync-pill.busy{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 35%,var(--bd))}
 </style>
 </head>
 <body>
@@ -72,6 +115,7 @@ input[type=number]{width:80px}
     <nav class="tabs" role="tablist" aria-label="Main navigation">
       <button class="tab active" role="tab" id="tab-drafts" aria-selected="true" data-act="tab" data-tab="drafts">Drafts</button>
       <button class="tab" role="tab" id="tab-overview" aria-selected="false" data-act="tab" data-tab="overview">Overview</button>
+      <button class="tab" role="tab" id="tab-cards" aria-selected="false" data-act="tab" data-tab="cards">My Cards <span class="tab-cnt" id="cardsTabCnt">0</span></button>
     </nav>
   </div>
   <label>Currency
@@ -111,22 +155,34 @@ input[type=number]{width:80px}
 <!-- OVERVIEW VIEW -->
 <div id="view-overview" style="display:none"></div>
 
-<section class="card">
-  <h2>Sync and backup</h2>
-  <div class="row-flex">
-    <label>Firebase project ID<input id="cp" autocomplete="off"></label>
-    <label>Firebase API key<input id="ca" autocomplete="off"></label>
-    <label>Sync key<input id="ck" autocomplete="off" placeholder="created for you"></label>
+<!-- MY CARDS GALLERY VIEW -->
+<div id="view-cards" style="display:none"></div>
+
+<!-- DISCREET COLLAPSIBLE SYNC AND BACKUP -->
+<details class="sync-drawer" id="syncDetails">
+  <summary>
+    <span class="sync-title"><span class="sync-chev">▸</span> Sync and backup</span>
+    <span class="sync-pill" id="syncBadge">Not configured</span>
+  </summary>
+  <div class="sync-body">
+    <div class="row-flex">
+      <label>Firebase project ID<input id="cp" autocomplete="off" placeholder="project-id"></label>
+      <label>Firebase API key<input id="ca" type="password" autocomplete="off" placeholder="AIza..."></label>
+      <label>Sync key<input id="ck" autocomplete="off" placeholder="created for you"></label>
+    </div>
+    <div class="row-flex" style="margin-top:10px">
+      <button class="primary" data-act="cfg">Save and sync</button>
+      <button data-act="link">Copy setup link</button>
+      <button data-act="export">Export backup</button>
+      <label style="flex-direction:row;align-items:center;gap:6px">Import backup<input type="file" accept=".json" data-act="import"></label>
+    </div>
+    <small id="sync" style="display:block;margin-top:8px">Not syncing yet. Your data is stored in this browser only.</small>
   </div>
-  <div class="row-flex" style="margin-top:8px">
-    <button class="primary" data-act="cfg">Save and sync</button>
-    <button data-act="link">Copy setup link</button>
-    <button data-act="export">Export backup</button>
-    <label style="flex-direction:row;align-items:center;gap:6px">Import backup<input type="file" accept=".json" data-act="import"></label>
-  </div>
-  <small id="sync" style="display:block;margin-top:8px">Not syncing yet. Your data is stored in this browser only.</small>
-</section>
+</details>
 </main>
+
+<!-- CARD LIGHTBOX MODAL -->
+<div id="cardModal" style="display:none"></div>
 
 <script>
 const $=s=>document.querySelector(s);
@@ -140,11 +196,20 @@ S.del=S.del||{};
 S.tab=S.tab||'drafts';
 S.chartMode=S.chartMode||'cumulative';
 S.topSort=S.topSort||'unit';
+S.cardSearch=S.cardSearch||'';
+S.cardFilter=S.cardFilter||'all';
+S.cardDraftFilter=S.cardDraftFilter||'ALL';
+S.cardSort=S.cardSort||'price-desc';
+S.cardGroup=S.cardGroup!==undefined?S.cardGroup:true;
 let confirmDel=false;
+let flippedCards={};
+let modalState=null;
+let backfillRunning=false;
 
 let C={};
 if(location.hash.startsWith('#setup=')){try{C=JSON.parse(atob(location.hash.slice(7)));localStorage.setItem('dvt-cfg',JSON.stringify(C))}catch(e){}history.replaceState(null,'',location.pathname+location.search)}
 else{try{C=JSON.parse(localStorage.getItem('dvt-cfg')||'{}')}catch(e){}}
+const isSyncConfigured=()=>Boolean(C.p&&C.a&&C.k);
 const hsh=s=>{const j=JSON.stringify([s.name,s.date,s.paidDkk,s.cards]);let h=0;for(let i=0;i<j.length;i++)h=(h*31+j.charCodeAt(i))|0;return h};
 const stamp=()=>S.sessions.forEach(s=>{const h=hsh(s);if(s.h!==h){s.h=h;s.u=Date.now()}});
 const save=()=>{stamp();try{localStorage.setItem('dvt',JSON.stringify(S))}catch(e){}push()};
@@ -158,6 +223,28 @@ const paidIn=s=>s.paidDkk*S.rates[S.cur];
 const val=s=>s.cards.reduce((t,c)=>t+(unit(c)||0)*c.qty,0);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
+// Extract front and back image URLs from a Scryfall card object
+function extractImages(scryCard){
+  let img='',img2='';
+  if(scryCard.image_uris&&scryCard.image_uris.normal){
+    img=scryCard.image_uris.normal;
+  }else if(Array.isArray(scryCard.card_faces)&&scryCard.card_faces.length){
+    if(scryCard.card_faces[0].image_uris)img=scryCard.card_faces[0].image_uris.normal||'';
+    if(scryCard.card_faces[1]&&scryCard.card_faces[1].image_uris)img2=scryCard.card_faces[1].image_uris.normal||'';
+  }
+  return {img,img2};
+}
+
+// Deterministic Scryfall redirect image URL fallback if not yet cached
+function fallbackCardImg(c,back=false){
+  if(back&&c.img2)return c.img2;
+  if(!back&&c.img)return c.img;
+  if(c.id&&/^[0-9a-f-]{36}$/i.test(c.id)){
+    return `https://api.scryfall.com/cards/${c.id}?format=image&version=normal${back?'&face=back':''}`;
+  }
+  return `https://api.scryfall.com/cards/named?exact=${encodeURIComponent(c.name)}&format=image&version=normal`;
+}
+
 // Aggregate cards across all drafts by card ID + foil status
 function getCombinedCards(){
   const map=new Map();
@@ -166,37 +253,97 @@ function getCombinedCards(){
       const key=`${c.id}|${c.foil?1:0}`;
       if(!map.has(key)){
         map.set(key,{
-          id:c.id,name:c.name,set:c.set,num:c.num,foil:!!c.foil,prices:c.prices,
-          qty:0,drafts:new Set()
+          key,id:c.id,name:c.name,set:c.set,num:c.num,foil:!!c.foil,prices:c.prices,
+          img:c.img||'',img2:c.img2||'',
+          qty:0,drafts:[],latestDate:s.date||''
         });
       }
       const item=map.get(key);
       item.qty+=c.qty;
-      item.drafts.add(s.name);
+      if(!item.drafts.some(d=>d.id===s.id))item.drafts.push({id:s.id,name:s.name,date:s.date||''});
       if(!item.prices&&c.prices)item.prices=c.prices;
+      if(!item.img&&c.img)item.img=c.img;
+      if(!item.img2&&c.img2)item.img2=c.img2;
+      if((s.date||'')>item.latestDate)item.latestDate=s.date||'';
     });
   });
   return Array.from(map.values()).map(item=>{
     const u=unit(item);
-    return {...item,unitPrice:u,totalPrice:u==null?null:u*item.qty,draftList:Array.from(item.drafts)};
+    return {...item,unitPrice:u,totalPrice:u==null?null:u*item.qty,draftList:item.drafts.map(d=>d.name)};
   });
+}
+
+// Background image backfill for legacy cards missing cached image URLs
+async function backfillMissingImages(manual=false){
+  if(backfillRunning)return;
+  const missingCards=[];
+  S.sessions.forEach(s=>s.cards.forEach(c=>{if(!c.img&&c.id)missingCards.push(c)}));
+  if(!missingCards.length){
+    if(manual&&$('#galleryNote'))$('#galleryNote').textContent='All card images are already cached.';
+    return;
+  }
+  backfillRunning=true;
+  if($('#cacheImgBtn')){$('#cacheImgBtn').disabled=true;$('#cacheImgBtn').textContent='Caching images…'}
+  const uniqueIds=[...new Set(missingCards.map(c=>c.id))];
+  try{
+    for(let i=0;i<uniqueIds.length;i+=75){
+      const batch=uniqueIds.slice(i,i+75);
+      const r=await fetch('https://api.scryfall.com/cards/collection',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({identifiers:batch.map(id=>({id}))})});
+      const d=await r.json();
+      (d.data||[]).forEach(scry=>{
+        const imgs=extractImages(scry);
+        S.sessions.forEach(s=>s.cards.forEach(c=>{
+          if(c.id===scry.id){
+            if(imgs.img)c.img=imgs.img;
+            if(imgs.img2)c.img2=imgs.img2;
+            if(scry.prices)c.prices=scry.prices;
+          }
+        }));
+      });
+      await sleep(110);
+    }
+    save();
+    if(S.tab==='cards')renderCardsTab();
+  }catch(e){
+    if(manual&&$('#galleryNote'))$('#galleryNote').textContent='Could not cache images: '+e.message;
+  }finally{
+    backfillRunning=false;
+    if($('#cacheImgBtn')){$('#cacheImgBtn').disabled=false;$('#cacheImgBtn').textContent='Cache missing images'}
+  }
 }
 
 function render(){
   $('#cur').value=S.cur;
   $('#rate').textContent=`Paid is entered in DKK. 1 EUR = ${(1/S.rates.eur).toFixed(2)} DKK, 1 USD = ${(1/S.rates.usd).toFixed(2)} DKK.`;
 
+  const totalCardsCount=S.sessions.reduce((t,s)=>t+s.cards.reduce((ct,c)=>ct+c.qty,0),0);
+  if($('#cardsTabCnt'))$('#cardsTabCnt').textContent=totalCardsCount;
+
   // Update Tab Buttons & Views
   const isOv=S.tab==='overview';
-  $('#tab-drafts').classList.toggle('active',!isOv);
-  $('#tab-drafts').setAttribute('aria-selected',String(!isOv));
+  const isCards=S.tab==='cards';
+  const isDrafts=!isOv&&!isCards;
+
+  $('#tab-drafts').classList.toggle('active',isDrafts);
+  $('#tab-drafts').setAttribute('aria-selected',String(isDrafts));
   $('#tab-overview').classList.toggle('active',isOv);
   $('#tab-overview').setAttribute('aria-selected',String(isOv));
-  $('#view-drafts').style.display=isOv?'none':'';
+  $('#tab-cards').classList.toggle('active',isCards);
+  $('#tab-cards').setAttribute('aria-selected',String(isCards));
+
+  $('#view-drafts').style.display=isDrafts?'':'none';
   $('#view-overview').style.display=isOv?'':'none';
+  $('#view-cards').style.display=isCards?'':'none';
 
   if(isOv){
     renderOverviewTab();
+    save();
+    return;
+  }
+
+  if(isCards){
+    renderCardsTab();
+    backfillMissingImages(false);
     save();
     return;
   }
@@ -311,6 +458,199 @@ function render(){
     <div id="status2" class="err" style="margin-top:8px"></div>
   </div>`;
   save();
+}
+
+// Render My Cards Visual Gallery Tab
+function renderCardsTab(){
+  const el=$('#view-cards');
+  if(!S.sessions.length){
+    el.innerHTML=`<section class="card"><h2>My Cards</h2><div class="empty">No drafts recorded yet. Add cards to a draft to build your visual card gallery.</div></section>`;
+    return;
+  }
+
+  // Build either grouped or per-draft items
+  let items=[];
+  if(S.cardGroup){
+    items=getCombinedCards();
+  }else{
+    S.sessions.forEach(s=>{
+      s.cards.forEach((c,idx)=>{
+        const u=unit(c);
+        items.push({
+          key:`${s.id}|${idx}|${c.id}|${c.foil?1:0}`,
+          id:c.id,name:c.name,set:c.set,num:c.num,foil:!!c.foil,prices:c.prices,
+          img:c.img||'',img2:c.img2||'',
+          qty:c.qty,
+          unitPrice:u,
+          totalPrice:u==null?null:u*c.qty,
+          drafts:[{id:s.id,name:s.name,date:s.date||''}],
+          draftList:[s.name],
+          latestDate:s.date||''
+        });
+      });
+    });
+  }
+
+  // Summary metrics across entire collection
+  const allCombined=getCombinedCards();
+  const totalCopies=allCombined.reduce((t,c)=>t+c.qty,0);
+  const uniqueCount=allCombined.length;
+  const totalVal=allCombined.reduce((t,c)=>t+(c.totalPrice||0),0);
+  const missingImgCount=allCombined.filter(c=>!c.img).length;
+
+  // Apply Filters
+  const q=S.cardSearch.trim().toLowerCase();
+  const filtered=items.filter(item=>{
+    if(S.cardFilter==='foil'&&!item.foil)return false;
+    if(S.cardFilter==='nonfoil'&&item.foil)return false;
+    if(S.cardDraftFilter!=='ALL'&&!item.drafts.some(d=>d.id===S.cardDraftFilter))return false;
+    if(q){
+      const hay=`${item.name} ${item.set} ${item.num||''} ${item.draftList.join(' ')}`.toLowerCase();
+      if(!hay.includes(q))return false;
+    }
+    return true;
+  });
+
+  // Apply Sort
+  filtered.sort((a,b)=>{
+    if(S.cardSort==='price-desc')return (b.unitPrice??-1)-(a.unitPrice??-1)||a.name.localeCompare(b.name);
+    if(S.cardSort==='total-desc')return (b.totalPrice??-1)-(a.totalPrice??-1)||a.name.localeCompare(b.name);
+    if(S.cardSort==='name-asc')return a.name.localeCompare(b.name);
+    if(S.cardSort==='qty-desc')return b.qty-a.qty||a.name.localeCompare(b.name);
+    if(S.cardSort==='recent')return (b.latestDate||'').localeCompare(a.latestDate||'')||a.name.localeCompare(b.name);
+    return 0;
+  });
+
+  const draftOpts=S.sessions.map(s=>`<option value="${esc(s.id)}" ${S.cardDraftFilter===s.id?'selected':''}>${esc(s.name)}</option>`).join('');
+
+  const tilesHtml=filtered.map(item=>{
+    const isFlipped=!!flippedCards[item.key];
+    const hasBack=!!item.img2;
+    const src=fallbackCardImg(item,isFlipped&&hasBack);
+    const altSrc=fallbackCardImg({...item,img:''},false);
+    const draftCaption=item.draftList.length===1?item.draftList[0]:`${item.draftList.length} drafts`;
+    return `<article class="mtg-tile">
+      <div class="mtg-art" data-act="openCardModal" data-key="${esc(item.key)}" title="Click to inspect ${esc(item.name)}">
+        <img src="${esc(src)}" alt="${esc(item.name)}" loading="lazy" onerror="if(this.dataset.fb!=='1'){this.dataset.fb='1';this.src='${esc(altSrc)}'}">
+        ${item.foil?'<div class="foil-sheen"></div>':''}
+        <span class="tile-qty">${item.qty}×</span>
+        ${item.foil?'<span class="tile-foil">Foil</span>':''}
+        ${hasBack?`<button class="tile-flip" data-act="flipTile" data-key="${esc(item.key)}" title="Flip double-faced card" aria-label="Flip card">↻</button>`:''}
+      </div>
+      <div class="tile-meta">
+        <div class="tile-name" title="${esc(item.name)}">${esc(item.name)}</div>
+        <div class="tile-sub">
+          <span>${esc(item.set)}${item.num?' #'+esc(item.num):''}</span>
+          <span title="${esc(item.draftList.join(', '))}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:95px">${esc(draftCaption)}</span>
+        </div>
+        <div class="tile-price">
+          <span>${item.unitPrice==null?'–':money(item.unitPrice)}</span>
+          ${item.qty>1&&item.totalPrice!=null?`<small style="font-weight:500">${money(item.totalPrice)} tot</small>`:''}
+        </div>
+      </div>
+    </article>`;
+  }).join('');
+
+  el.innerHTML=`
+    <section class="card">
+      <div class="row-between" style="margin-bottom:10px">
+        <h2 style="margin:0">My Cards Collection</h2>
+        <div class="row-flex">
+          ${missingImgCount>0?`<button id="cacheImgBtn" data-act="cacheImages">Cache missing images (${missingImgCount})</button>`:''}
+          <div class="seg-btns" role="group" aria-label="Grouping mode">
+            <button class="${S.cardGroup?'on':''}" data-act="cardGroup" data-group="1">Grouped</button>
+            <button class="${!S.cardGroup?'on':''}" data-act="cardGroup" data-group="0">Per Draft</button>
+          </div>
+        </div>
+      </div>
+      <div class="stats" style="margin-bottom:14px">
+        <span>Total Cards<b>${totalCopies}</b></span>
+        <span>Unique Cards<b>${uniqueCount}</b></span>
+        <span>Collection Value<b>${money(totalVal)}</b></span>
+        <span>Showing<b>${filtered.length}</b></span>
+      </div>
+      <div class="gallery-toolbar">
+        <label style="flex:1;min-width:180px">Search
+          <input type="search" id="cardSearchInput" value="${esc(S.cardSearch)}" placeholder="Card name, set, or draft…" data-act="cardSearch">
+        </label>
+        <label>Finish
+          <select data-act="cardFilter">
+            <option value="all" ${S.cardFilter==='all'?'selected':''}>All cards</option>
+            <option value="foil" ${S.cardFilter==='foil'?'selected':''}>Foil only</option>
+            <option value="nonfoil" ${S.cardFilter==='nonfoil'?'selected':''}>Non-foil only</option>
+          </select>
+        </label>
+        <label>Draft
+          <select data-act="cardDraftFilter">
+            <option value="ALL" ${S.cardDraftFilter==='ALL'?'selected':''}>All drafts</option>
+            ${draftOpts}
+          </select>
+        </label>
+        <label>Sort by
+          <select data-act="cardSort">
+            <option value="price-desc" ${S.cardSort==='price-desc'?'selected':''}>Unit Price (High → Low)</option>
+            <option value="total-desc" ${S.cardSort==='total-desc'?'selected':''}>Total Value (High → Low)</option>
+            <option value="recent" ${S.cardSort==='recent'?'selected':''}>Most Recently Drafted</option>
+            <option value="qty-desc" ${S.cardSort==='qty-desc'?'selected':''}>Quantity (High → Low)</option>
+            <option value="name-asc" ${S.cardSort==='name-asc'?'selected':''}>Name (A → Z)</option>
+          </select>
+        </label>
+      </div>
+      <small id="galleryNote" style="display:block;margin-bottom:10px"></small>
+      ${filtered.length
+        ?`<div class="card-grid">${tilesHtml}</div>`
+        :`<div class="empty">No cards match your current filters.</div>`}
+    </section>
+  `;
+
+  // Store current filtered list for modal lookup
+  window._galleryItems=filtered;
+}
+
+function renderCardModal(){
+  const host=$('#cardModal');
+  if(!modalState||!modalState.item){
+    host.style.display='none';
+    host.innerHTML='';
+    return;
+  }
+  const item=modalState.item;
+  const hasBack=!!item.img2;
+  const showBack=!!modalState.back&&hasBack;
+  const src=fallbackCardImg(item,showBack);
+  const altSrc=fallbackCardImg({...item,img:''},false);
+  const pills=item.drafts.map(d=>`<button class="draft-pill" data-act="jumpDraft" data-id="${esc(d.id)}">${esc(d.name)}${d.date?' ('+esc(d.date)+')':''}</button>`).join('');
+
+  host.style.display='';
+  host.innerHTML=`<div class="modal-backdrop" data-act="closeModalBackdrop">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-label="${esc(item.name)}">
+      <div class="row-between" style="margin-bottom:12px">
+        <h2 style="margin:0">${esc(item.name)} ${item.foil?'<span class="badge foil">Foil</span>':''}</h2>
+        <button data-act="closeModal" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-grid">
+        <div class="modal-art">
+          <img src="${esc(src)}" alt="${esc(item.name)}" onerror="if(this.dataset.fb!=='1'){this.dataset.fb='1';this.src='${esc(altSrc)}'}">
+          ${item.foil?'<div class="foil-sheen"></div>':''}
+        </div>
+        <div>
+          <div style="color:var(--mut);font-size:13px;margin-bottom:12px">
+            Set: <b>${esc(item.set)}</b>${item.num?' • Collector #<b>'+esc(item.num)+'</b>':''}
+          </div>
+          <div class="stats" style="margin-bottom:14px">
+            <span>Unit Price<b>${item.unitPrice==null?'–':money(item.unitPrice)}</b></span>
+            <span>Copies Owned<b>${item.qty}</b></span>
+            <span>Total Value<b>${item.totalPrice==null?'–':money(item.totalPrice)}</b></span>
+          </div>
+          ${hasBack?`<div style="margin-bottom:14px"><button data-act="flipModal">↻ Flip to ${showBack?'front':'back'} face</button></div>`:''}
+          <div>
+            <h3>Pulled In</h3>
+            <div>${pills}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>`;
 }
 
 // Render Overview Analytics Tab
@@ -518,7 +858,6 @@ function attachChartEvents(series){
   const showTip=(idx,clientX,clientY)=>{
     const d=series[idx];if(!d)return;
     const rect=wrap.getBoundingClientRect();
-    const svgRect=svg.getBoundingClientRect();
     const n=series.length;
     const vx=n===1?420:62+(idx/(n-1))*678;
     if(hline){hline.setAttribute('x1',vx);hline.setAttribute('x2',vx);hline.style.display=''}
@@ -580,7 +919,8 @@ async function look(name,set,num,tok){
     if(x.object==='error')throw new Error(x.details||'Not found');
     c=x;
   }
-  return {id:c.id,name:c.name,set:(c.set||'').toUpperCase(),num:c.collector_number,prices:c.prices,foil:!(c.finishes||[]).includes('nonfoil')};
+  const imgs=extractImages(c);
+  return {id:c.id,name:c.name,set:(c.set||'').toUpperCase(),num:c.collector_number,prices:c.prices,img:imgs.img,img2:imgs.img2,foil:!(c.finishes||[]).includes('nonfoil')};
 }
 
 async function addCards(){
@@ -606,7 +946,8 @@ async function addCards(){
     try{
       const c=await look(l,set,num,tok);if(c.name.toLowerCase()!==l.toLowerCase()||num||tok)fixes.push(l+' → '+c.name+' ['+c.set+' #'+c.num+']');if(foil)c.foil=true;
       const ex=s.cards.find(x=>x.id===c.id&&x.foil===c.foil);
-      if(ex)ex.qty+=qty;else s.cards.push({...c,qty});
+      if(ex){ex.qty+=qty;if(c.img)ex.img=c.img;if(c.img2)ex.img2=c.img2;}
+      else s.cards.push({...c,qty});
     }catch(e){if(e.net){netErr=e.message;for(let j=i;j<lines.length;j++)failed.push({line:lines[j],msg:''});break}failed.push({line:lines[i],msg:e.message})}
     await sleep(110);
   }
@@ -628,7 +969,14 @@ async function refreshCardsList(cardArrays){
       const batch=uniqueIds.slice(i,i+75);
       const r=await fetch('https://api.scryfall.com/cards/collection',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({identifiers:batch.map(id=>({id}))})});
       const d=await r.json();
-      (d.data||[]).forEach(n=>allCards.filter(c=>c.id===n.id).forEach(c=>c.prices=n.prices));
+      (d.data||[]).forEach(n=>{
+        const imgs=extractImages(n);
+        allCards.filter(c=>c.id===n.id).forEach(c=>{
+          c.prices=n.prices;
+          if(imgs.img)c.img=imgs.img;
+          if(imgs.img2)c.img2=imgs.img2;
+        });
+      });
       await sleep(110);
     }
     render();
@@ -647,19 +995,50 @@ async function refreshAll(){
 }
 
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-act]');if(!t||t.tagName==='INPUT'||t.tagName==='SELECT')return;
+  const t=e.target.closest('[data-act]');
+  if(!t){
+    if(e.target.classList&&e.target.classList.contains('modal-backdrop')){modalState=null;renderCardModal()}
+    return;
+  }
+  if(t.tagName==='INPUT'||t.tagName==='SELECT')return;
   const a=t.dataset.act,s=cur();
   if(a==='tab'){S.tab=t.dataset.tab;confirmDel=false;render()}
   else if(a==='chartMode'){S.chartMode=t.dataset.mode;render()}
   else if(a==='topSort'){S.topSort=t.dataset.sort;render()}
-  else if(a==='jumpDraft'){S.tab='drafts';S.active=t.dataset.id;confirmDel=false;render()}
+  else if(a==='cardGroup'){S.cardGroup=t.dataset.group==='1';renderCardsTab();save()}
+  else if(a==='cacheImages'){backfillMissingImages(true)}
+  else if(a==='flipTile'){
+    e.stopPropagation();
+    const k=t.dataset.key;
+    flippedCards[k]=!flippedCards[k];
+    renderCardsTab();
+  }
+  else if(a==='openCardModal'){
+    const k=t.dataset.key;
+    const item=(window._galleryItems||[]).find(x=>x.key===k);
+    if(item){modalState={item,back:!!flippedCards[k]};renderCardModal()}
+  }
+  else if(a==='flipModal'){
+    if(modalState){modalState.back=!modalState.back;renderCardModal()}
+  }
+  else if(a==='closeModal'||a==='closeModalBackdrop'){
+    if(a==='closeModalBackdrop'&&e.target!==t)return;
+    modalState=null;renderCardModal();
+  }
+  else if(a==='jumpDraft'){modalState=null;renderCardModal();S.tab='drafts';S.active=t.dataset.id;confirmDel=false;render()}
   else if(a==='new'){const id='d'+Date.now();S.sessions.unshift({id,name:'Draft '+(S.sessions.length+1),date:new Date().toISOString().slice(0,10),paidDkk:0,cards:[]});S.active=id;confirmDel=false;render()}
   else if(a==='open'){S.active=t.dataset.id;confirmDel=false;render()}
   else if(a==='closeAll'){S.active=null;render()}
   else if(a==='add')addCards();
   else if(a==='refresh')refresh();
   else if(a==='refreshAll')refreshAll();
-  else if(a==='cfg'){C={p:$('#cp').value.trim(),a:$('#ca').value.trim(),k:$('#ck').value.trim()||Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')};try{localStorage.setItem('dvt-cfg',JSON.stringify(C))}catch(e){}fillCfg();pull()}
+  else if(a==='cfg'){
+    C={p:$('#cp').value.trim(),a:$('#ca').value.trim(),k:$('#ck').value.trim()||Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')};
+    try{localStorage.setItem('dvt-cfg',JSON.stringify(C))}catch(e){}
+    fillCfg();
+    if(isSyncConfigured()&&$('#syncDetails'))$('#syncDetails').open=false;
+    pull();
+  }
   else if(a==='link'){const u=location.href.split('#')[0]+'#setup='+btoa(JSON.stringify(C));(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>setSync('Setup link copied. Open it on your other device. Treat it like a password.')).catch(()=>setSync('Copy link from address bar after saving setup.'))}
   else if(a==='export'){const b=new Blob([JSON.stringify({sessions:S.sessions,del:S.del})],{type:'application/json'}),l=document.createElement('a');l.href=URL.createObjectURL(b);l.download='draft-backup-'+new Date().toISOString().slice(0,10)+'.json';l.click()}
   else if(a==='del'){s.cards.splice(+t.dataset.i,1);render()}
@@ -667,10 +1046,25 @@ document.addEventListener('click',e=>{
   else if(a==='cancelDelSess'){confirmDel=false;render()}
   else if(a==='confirmDelSess'){confirmDel=false;S.del[s.id]=Date.now();S.sessions=S.sessions.filter(x=>x.id!==s.id);S.active=null;render()}
 });
+
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.dataset.act==='cardSearch'){
+    S.cardSearch=t.value;
+    const pos=t.selectionStart;
+    renderCardsTab();
+    const ni=$('#cardSearchInput');
+    if(ni){ni.focus();try{ni.setSelectionRange(pos,pos)}catch(err){}}
+  }
+});
+
 document.addEventListener('change',e=>{
   const t=e.target,a=t.dataset.act,s=cur();if(!a)return;
   if(a==='import'){const f=t.files[0];if(f)f.text().then(x=>{try{merge(JSON.parse(x));setSync('Backup imported.')}catch(err){setSync('Could not read that backup file.')}});t.value='';return}
   if(a==='cur')S.cur=t.value;
+  else if(a==='cardFilter'){S.cardFilter=t.value;renderCardsTab();save();return}
+  else if(a==='cardDraftFilter'){S.cardDraftFilter=t.value;renderCardsTab();save();return}
+  else if(a==='cardSort'){S.cardSort=t.value;renderCardsTab();save();return}
   else if(a==='qty')s.cards[+t.dataset.i].qty=Math.max(1,parseInt(t.value)||1);
   else if(a==='foil')s.cards[+t.dataset.i].foil=t.checked;
   else if(a==='paid')s.paidDkk=Math.max(0,parseFloat(t.value)||0);
@@ -679,8 +1073,40 @@ document.addEventListener('change',e=>{
   else return;
   render();
 });
-const setSync=m=>{const e=$('#sync');if(e)e.textContent=m};
-const fillCfg=()=>{$('#cp').value=C.p||'';$('#ca').value=C.a||'';$('#ck').value=C.k||''};
+
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&modalState){modalState=null;renderCardModal()}
+});
+
+const setSync=(m,state)=>{
+  const e=$('#sync');if(e)e.textContent=m;
+  const b=$('#syncBadge');if(!b)return;
+  b.classList.remove('ok','err','busy');
+  if(!isSyncConfigured()){
+    b.textContent='Not configured';
+    return;
+  }
+  if(state==='err'||m.toLowerCase().includes('failed')){
+    b.classList.add('err');
+    b.textContent='● Sync error';
+  }else if(state==='busy'||m.includes('…')){
+    b.classList.add('busy');
+    b.textContent='● Syncing…';
+  }else if(m.startsWith('Synced')){
+    b.classList.add('ok');
+    b.textContent='● '+m;
+  }else{
+    b.classList.add('ok');
+    b.textContent='● Configured';
+  }
+};
+const fillCfg=()=>{
+  $('#cp').value=C.p||'';
+  $('#ca').value=C.a||'';
+  $('#ck').value=C.k||'';
+  if($('#syncDetails'))$('#syncDetails').open=false;
+  setSync(isSyncConfigured()?'Configured':'Not syncing yet. Your data is stored in this browser only.');
+};
 const furl=()=>`https://firestore.googleapis.com/v1/projects/${C.p}/databases/(default)/documents/sync/${C.k}?key=${C.a}`;
 function merge(rem){
   const del={...S.del};for(const k in (rem.del||{}))del[k]=Math.max(del[k]||0,rem.del[k]);
@@ -694,16 +1120,16 @@ async function put(){
 }
 async function pull(){
   if(!C.p||!C.a||!C.k)return;
-  setSync('Syncing…');
+  setSync('Syncing…','busy');
   try{
     const r=await fetch(furl());let rem={sessions:[],del:{}};
     if(r.ok){const d=await r.json();rem=JSON.parse(d.fields.data.stringValue)}
     else if(r.status!==404)throw new Error((await r.json()).error.message);
-    merge(rem);await put();setSync('Synced '+new Date().toLocaleTimeString());
-  }catch(e){setSync('Sync failed: '+e.message)}
+    merge(rem);await put();setSync('Synced '+new Date().toLocaleTimeString(),'ok');
+  }catch(e){setSync('Sync failed: '+e.message,'err')}
 }
 let pt;
-function push(){if(!C.k)return;clearTimeout(pt);pt=setTimeout(()=>put().then(()=>setSync('Synced '+new Date().toLocaleTimeString())).catch(e=>setSync('Sync failed: '+e.message)),1500)}
+function push(){if(!C.k)return;clearTimeout(pt);pt=setTimeout(()=>put().then(()=>setSync('Synced '+new Date().toLocaleTimeString(),'ok')).catch(e=>setSync('Sync failed: '+e.message,'err')),1500)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});
 async function loadRates(){try{const r=await fetch('https://api.frankfurter.dev/v1/latest?base=DKK&symbols=EUR,USD');const d=await r.json();if(d.rates&&d.rates.EUR&&d.rates.USD){S.rates={dkk:1,eur:d.rates.EUR,usd:d.rates.USD};render()}}catch(e){}}
 $('#setcode').value=S.lastSet||'';
