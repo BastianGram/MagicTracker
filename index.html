@@ -10,8 +10,8 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
 main{max-width:860px;margin:0 auto;padding:20px 16px 60px}
-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;gap:12px}
-h1{font-size:20px;margin:0}h2{font-size:16px;margin:0 0 12px}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:12px;flex-wrap:wrap}
+h1{font-size:20px;margin:0}h2{font-size:16px;margin:0 0 12px}h3{font-size:14px;margin:0 0 8px;color:var(--mut);font-weight:600}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:16px;margin-bottom:16px}
 input,select,textarea,button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--bd);border-radius:6px;padding:7px 10px}
 textarea{width:100%;resize:vertical}
@@ -26,9 +26,11 @@ th:first-child,td:first-child{text-align:left}
 th{color:var(--mut);font-weight:500;font-size:13px}
 tr.row{cursor:pointer}tr.row:hover td{background:var(--bg)}
 tr.on td:first-child{box-shadow:inset 3px 0 var(--acc)}
+tr.comb-row td{border-top:2px solid var(--bd);font-weight:600}
 .wrap{overflow-x:auto}
 .pos{color:var(--pos)}.neg{color:var(--neg)}
 .row-flex{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+.row-between{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 label{display:flex;flex-direction:column;font-size:13px;color:var(--mut);gap:3px}
 .big{font-size:44px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums;margin:6px 0 2px}
 .stats{display:flex;gap:28px;flex-wrap:wrap;color:var(--mut)}
@@ -37,39 +39,78 @@ small{color:var(--mut)}
 input[type=number]{width:80px}
 .err{color:var(--neg);white-space:pre-wrap;font-size:13px}
 .empty{color:var(--mut);padding:10px 0}
+/* Navigation Tabs */
+.tabs{display:inline-flex;background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:3px;gap:3px}
+.tab{border:none;background:transparent;padding:5px 14px;border-radius:6px;font-weight:500;color:var(--mut);transition:background .15s,color .15s}
+.tab:hover{color:var(--tx)}
+.tab.active{background:var(--acc);color:#fff;font-weight:600}
+@media(prefers-color-scheme:dark){.tab.active{color:#06201d}}
+/* Badges & Pills */
+.badge{display:inline-block;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;background:var(--bg);border:1px solid var(--bd);color:var(--mut);vertical-align:middle;margin-left:4px}
+.badge.foil{border-color:var(--acc);color:var(--acc)}
+/* Overview Grid & Chart */
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:640px){.grid-2{grid-template-columns:1fr}}
+.chart-wrap{position:relative;width:100%;margin-top:8px}
+.chart-svg{width:100%;height:auto;display:block;overflow:visible}
+.chart-tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;font-size:12px;box-shadow:0 4px 12px rgba(0,0,0,.12);z-index:10;white-space:nowrap;display:none}
+.legend{display:flex;gap:16px;font-size:13px;color:var(--mut);align-items:center}
+.leg-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+.seg-btns{display:inline-flex;border:1px solid var(--bd);border-radius:6px;overflow:hidden}
+.seg-btns button{border:none;border-radius:0;padding:4px 10px;font-size:12px;background:transparent;color:var(--mut)}
+.seg-btns button.on{background:var(--acc);color:#fff;font-weight:600}
+@media(prefers-color-scheme:dark){.seg-btns button.on{color:#06201d}}
+/* Custom Confirm Banner */
+.confirm-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--bg);border:1px solid var(--neg);border-radius:8px;padding:10px 12px;margin-top:12px;font-size:14px}
 </style>
 </head>
 <body>
 <main>
 <header>
-  <h1>Draft Value Tracker</h1>
+  <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+    <h1>Draft Value Tracker</h1>
+    <nav class="tabs" role="tablist" aria-label="Main navigation">
+      <button class="tab active" role="tab" id="tab-drafts" aria-selected="true" data-act="tab" data-tab="drafts">Drafts</button>
+      <button class="tab" role="tab" id="tab-overview" aria-selected="false" data-act="tab" data-tab="overview">Overview</button>
+    </nav>
+  </div>
   <label>Currency
     <select id="cur" data-act="cur"><option value="dkk">DKK (converted from EUR)</option><option value="eur">EUR (Cardmarket)</option><option value="usd">USD (TCGplayer)</option></select>
   </label>
 </header>
-<small id="rate" style="display:block;margin:-8px 0 12px"></small>
+<small id="rate" style="display:block;margin:-6px 0 12px"></small>
 
-<section class="card">
-  <h2>Drafts</h2>
-  <div id="overview"></div>
-  <div class="row-flex" style="margin-top:12px">
-    <button class="primary" data-act="new">New draft</button>
-  </div>
-</section>
+<!-- DRAFTS VIEW -->
+<div id="view-drafts">
+  <section class="card">
+    <div class="row-between" style="margin-bottom:12px">
+      <h2 style="margin:0">Drafts</h2>
+      <div class="row-flex">
+        <button data-act="open" data-id="ALL" id="btnAllCombined" style="display:none">View all combined</button>
+        <button class="primary" data-act="new">New draft</button>
+      </div>
+    </div>
+    <div id="overview"></div>
+  </section>
 
-<section id="sess"></section>
+  <section id="sess"></section>
 
-<section class="card" id="addForm" style="display:none">
-  <h2>Add cards</h2>
-  <textarea id="lines" rows="6" placeholder="One card per line&#10;Lightning Bolt&#10;2 Counterspell&#10;Llanowar Elves (M19)"></textarea>
-  <div class="row-flex" style="margin-top:8px">
-    <label>Set code for all cards (optional)<input id="setcode" size="8" placeholder="e.g. TLA"></label>
-    <button class="primary" id="addBtn" data-act="add">Look up prices</button>
-  </div>
-  <small style="display:block;margin-top:8px">Just the card names, one per line. Small typos and any capitalisation are fine. Add “2 ” in front for a quantity. For a specific version use “Name (BLB 341)”, or just the collector number, “Name (341)”. Foil can be toggled afterwards.</small>
-  <div id="note" style="margin-top:8px;font-size:13px;color:var(--mut)"></div>
-  <div id="status" class="err" style="margin-top:8px"></div>
-</section>
+  <section class="card" id="addForm" style="display:none">
+    <h2>Add cards</h2>
+    <textarea id="lines" rows="6" placeholder="One card per line&#10;Lightning Bolt&#10;2 Counterspell&#10;Llanowar Elves (M19)"></textarea>
+    <div class="row-flex" style="margin-top:8px">
+      <label>Set code for all cards (optional)<input id="setcode" size="8" placeholder="e.g. TLA"></label>
+      <button class="primary" id="addBtn" data-act="add">Look up prices</button>
+    </div>
+    <small style="display:block;margin-top:8px">Just the card names, one per line. Small typos and any capitalisation are fine. Add “2 ” in front for a quantity. For a specific version use “Name (BLB 341)”, or just the collector number, “Name (341)”. Foil can be toggled afterwards.</small>
+    <div id="note" style="margin-top:8px;font-size:13px;color:var(--mut)"></div>
+    <div id="status" class="err" style="margin-top:8px"></div>
+  </section>
+</div>
+
+<!-- OVERVIEW VIEW -->
+<div id="view-overview" style="display:none"></div>
+
 <section class="card">
   <h2>Sync and backup</h2>
   <div class="row-flex">
@@ -96,6 +137,11 @@ S.rates=S.rates||{dkk:1,eur:0.134,usd:0.155};
 // Paid is stored in DKK; convert older drafts that stored it in the display currency
 S.sessions.forEach(s=>{if(s.paidDkk===undefined){s.paidDkk=(s.paid||0)/(S.rates[S.cur]||1);delete s.paid}});
 S.del=S.del||{};
+S.tab=S.tab||'drafts';
+S.chartMode=S.chartMode||'cumulative';
+S.topSort=S.topSort||'unit';
+let confirmDel=false;
+
 let C={};
 if(location.hash.startsWith('#setup=')){try{C=JSON.parse(atob(location.hash.slice(7)));localStorage.setItem('dvt-cfg',JSON.stringify(C))}catch(e){}history.replaceState(null,'',location.pathname+location.search)}
 else{try{C=JSON.parse(localStorage.getItem('dvt-cfg')||'{}')}catch(e){}}
@@ -106,23 +152,130 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const money=n=>new Intl.NumberFormat(undefined,{style:'currency',currency:S.cur.toUpperCase()}).format(n);
 const signed=n=>(n>0?'+':n<0?'−':'')+money(Math.abs(n));
 const cls=n=>n>0.004?'pos':n<-0.004?'neg':'';
-const cur=()=>S.sessions.find(s=>s.id===S.active);
+const cur=()=>S.active==='ALL'?null:S.sessions.find(s=>s.id===S.active);
 const unit=c=>{const p=c.prices||{};const k=S.cur==='dkk'?'eur':S.cur;const a=c.foil?[p[k+'_foil'],p[k]]:[p[k],p[k+'_foil']];const v=a.find(x=>x!=null);return v==null?null:parseFloat(v)/(S.cur==='dkk'?S.rates.eur:1)};
 const paidIn=s=>s.paidDkk*S.rates[S.cur];
 const val=s=>s.cards.reduce((t,c)=>t+(unit(c)||0)*c.qty,0);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
+// Aggregate cards across all drafts by card ID + foil status
+function getCombinedCards(){
+  const map=new Map();
+  S.sessions.forEach(s=>{
+    s.cards.forEach(c=>{
+      const key=`${c.id}|${c.foil?1:0}`;
+      if(!map.has(key)){
+        map.set(key,{
+          id:c.id,name:c.name,set:c.set,num:c.num,foil:!!c.foil,prices:c.prices,
+          qty:0,drafts:new Set()
+        });
+      }
+      const item=map.get(key);
+      item.qty+=c.qty;
+      item.drafts.add(s.name);
+      if(!item.prices&&c.prices)item.prices=c.prices;
+    });
+  });
+  return Array.from(map.values()).map(item=>{
+    const u=unit(item);
+    return {...item,unitPrice:u,totalPrice:u==null?null:u*item.qty,draftList:Array.from(item.drafts)};
+  });
+}
+
 function render(){
   $('#cur').value=S.cur;
   $('#rate').textContent=`Paid is entered in DKK. 1 EUR = ${(1/S.rates.eur).toFixed(2)} DKK, 1 USD = ${(1/S.rates.usd).toFixed(2)} DKK.`;
-  // overview
-  let tv=0,tp=0;
-  const rows=S.sessions.map(s=>{const v=val(s),pd=paidIn(s),d=v-pd;tv+=v;tp+=pd;
-    return `<tr class="row ${s.id===S.active?'on':''}" data-act="open" data-id="${s.id}"><td>${esc(s.name)}<br><small>${esc(s.date)}</small></td><td>${money(v)}</td><td>${money(pd)}</td><td class="${cls(d)}">${signed(d)}</td></tr>`}).join('');
+
+  // Update Tab Buttons & Views
+  const isOv=S.tab==='overview';
+  $('#tab-drafts').classList.toggle('active',!isOv);
+  $('#tab-drafts').setAttribute('aria-selected',String(!isOv));
+  $('#tab-overview').classList.toggle('active',isOv);
+  $('#tab-overview').setAttribute('aria-selected',String(isOv));
+  $('#view-drafts').style.display=isOv?'none':'';
+  $('#view-overview').style.display=isOv?'':'none';
+
+  if(isOv){
+    renderOverviewTab();
+    save();
+    return;
+  }
+
+  // Front page: Drafts table
+  let tv=0,tp=0,totalCards=0;
+  const rows=S.sessions.map(s=>{
+    const v=val(s),pd=paidIn(s),d=v-pd;
+    tv+=v;tp+=pd;
+    totalCards+=s.cards.reduce((t,c)=>t+c.qty,0);
+    return `<tr class="row ${s.id===S.active?'on':''}" data-act="open" data-id="${s.id}">
+      <td>${esc(s.name)}<br><small>${esc(s.date)}</small></td>
+      <td>${money(v)}</td>
+      <td>${money(pd)}</td>
+      <td class="${cls(d)}">${signed(d)}</td>
+    </tr>`;
+  }).join('');
+
+  const btnAll=$('#btnAllCombined');
+  if(btnAll){
+    btnAll.style.display=S.sessions.length>0?'':'none';
+    btnAll.classList.toggle('primary',S.active==='ALL');
+  }
+
   $('#overview').innerHTML=S.sessions.length
-    ?`<div class="wrap"><table><tr><th>Draft</th><th>Value</th><th>Paid</th><th>+/−</th></tr>${rows}<tr><td><b>Total</b></td><td><b>${money(tv)}</b></td><td><b>${money(tp)}</b></td><td class="${cls(tv-tp)}"><b>${signed(tv-tp)}</b></td></tr></table></div>`
+    ?`<div class="wrap"><table>
+        <tr><th>Draft</th><th>Value</th><th>Paid</th><th>+/−</th></tr>
+        ${rows}
+        <tr class="row comb-row ${S.active==='ALL'?'on':''}" data-act="open" data-id="ALL" title="Click to inspect all drafts combined">
+          <td>All Drafts Combined <span class="badge">${S.sessions.length} ${S.sessions.length===1?'draft':'drafts'}</span></td>
+          <td>${money(tv)}</td>
+          <td>${money(tp)}</td>
+          <td class="${cls(tv-tp)}">${signed(tv-tp)}</td>
+        </tr>
+      </table></div>`
     :`<div class="empty">No drafts yet. Create one to start entering cards.</div>`;
-  // session
+
+  // Combined Drafts Inspector View
+  if(S.active==='ALL'&&S.sessions.length){
+    $('#addForm').style.display='none';
+    const d=tv-tp;
+    const combined=getCombinedCards().sort((a,b)=>(b.totalPrice??-1)-(a.totalPrice??-1)||a.name.localeCompare(b.name));
+    const cRows=combined.map(c=>{
+      const dNames=c.draftList.map(esc).join(', ');
+      return `<tr>
+        <td>${esc(c.name)} <small>${esc(c.set)}${c.num?' #'+esc(c.num):''}</small>${c.foil?'<span class="badge foil">Foil</span>':''}<br><small>From: ${dNames}</small></td>
+        <td>${c.qty}</td>
+        <td>${c.unitPrice==null?'–':money(c.unitPrice)}</td>
+        <td>${c.totalPrice==null?'–':money(c.totalPrice)}</td>
+      </tr>`;
+    }).join('');
+    $('#sess').innerHTML=`<div class="card">
+      <div class="row-between" style="margin-bottom:10px">
+        <div>
+          <h2 style="margin:0">All Drafts Combined</h2>
+          <small>Aggregated across ${S.sessions.length} ${S.sessions.length===1?'draft':'drafts'}</small>
+        </div>
+        <button data-act="closeAll">Close combined view</button>
+      </div>
+      <div class="big ${cls(d)}">${signed(d)}</div>
+      <div class="stats">
+        <span>Total Value<b>${money(tv)}</b></span>
+        <span>Total Paid<b>${money(tp)}</b></span>
+        <span>Total Cards<b>${totalCards}</b></span>
+        <span>Unique Cards<b>${combined.length}</b></span>
+      </div>
+      <div class="wrap" style="margin-top:14px">${combined.length
+        ?`<table><tr><th>Card &amp; Source Drafts</th><th>Qty</th><th>Each</th><th>Total</th></tr>${cRows}</table>`
+        :`<div class="empty">No cards added across your drafts yet.</div>`}</div>
+      <div class="row-flex" style="margin-top:14px">
+        <button data-act="refreshAll" id="refAllBtn">Refresh all prices</button>
+      </div>
+      <div id="status2" class="err" style="margin-top:8px"></div>
+    </div>`;
+    save();
+    return;
+  }
+
+  // Individual Session View
   const s=cur();
   $('#addForm').style.display=s?'':'none';
   if(!s){$('#sess').innerHTML='';save();return}
@@ -146,11 +299,254 @@ function render(){
       :`<div class="empty">No cards yet. Paste your picks below.</div>`}</div>
     <div class="row-flex" style="margin-top:14px">
       <button data-act="refresh">Refresh prices</button>
-      <button data-act="delsess">Delete draft</button>
+      <button data-act="askDelSess">Delete draft</button>
     </div>
+    ${confirmDel?`<div class="confirm-bar">
+      <span>Delete <b>${esc(s.name)}</b>? This cannot be undone.</span>
+      <div class="row-flex">
+        <button data-act="cancelDelSess">Cancel</button>
+        <button class="primary" style="background:var(--neg);border-color:var(--neg);color:#fff" data-act="confirmDelSess">Confirm delete</button>
+      </div>
+    </div>`:''}
     <div id="status2" class="err" style="margin-top:8px"></div>
   </div>`;
   save();
+}
+
+// Render Overview Analytics Tab
+function renderOverviewTab(){
+  const el=$('#view-overview');
+  if(!S.sessions.length){
+    el.innerHTML=`<section class="card"><h2>Overview</h2><div class="empty">No drafts recorded yet. Add a draft in the Drafts tab to see analytics, spending trends, and your top cards.</div></section>`;
+    return;
+  }
+
+  // Chronological sorting for time-series chart
+  const chrono=[...S.sessions].sort((a,b)=>(a.date||'').localeCompare(b.date||'')||a.id.localeCompare(b.id));
+  let cumPaid=0,cumVal=0;
+  const series=chrono.map(s=>{
+    const v=val(s),pd=paidIn(s);
+    cumPaid+=pd;cumVal+=v;
+    return {
+      id:s.id,name:s.name,date:s.date||'No date',
+      val:v,paid:pd,net:v-pd,
+      cumVal,cumPaid,cumNet:cumVal-cumPaid
+    };
+  });
+
+  const totalVal=cumVal,totalPaid=cumPaid,totalNet=totalVal-totalPaid;
+  const totalCards=S.sessions.reduce((t,s)=>t+s.cards.reduce((ct,c)=>ct+c.qty,0),0);
+  const avgNet=totalNet/S.sessions.length;
+
+  // Best & Worst Events (by net +/-)
+  const byNet=[...series].sort((a,b)=>b.net-a.net);
+  const bestEvents=byNet.slice(0,3);
+  const worstEvents=[...series].sort((a,b)=>a.net-b.net).slice(0,3);
+
+  // Most Expensive Cards Leaderboard
+  const allCards=getCombinedCards().filter(c=>c.unitPrice!=null);
+  allCards.sort((a,b)=>S.topSort==='total'
+    ?((b.totalPrice??0)-(a.totalPrice??0))
+    :((b.unitPrice??0)-(a.unitPrice??0))
+  );
+  const topCards=allCards.slice(0,15);
+
+  const chartHtml=buildChartSVG(series,S.chartMode);
+
+  const renderEventRows=list=>list.map(ev=>`
+    <tr class="row" data-act="jumpDraft" data-id="${ev.id}" title="Open draft">
+      <td>${esc(ev.name)}<br><small>${esc(ev.date)}</small></td>
+      <td>${money(ev.val)}<br><small>Paid ${money(ev.paid)}</small></td>
+      <td class="${cls(ev.net)}"><b>${signed(ev.net)}</b></td>
+    </tr>
+  `).join('');
+
+  const topCardRows=topCards.length?topCards.map((c,idx)=>`
+    <tr>
+      <td style="width:32px;color:var(--mut)">#${idx+1}</td>
+      <td>${esc(c.name)} <small>${esc(c.set)}${c.num?' #'+esc(c.num):''}</small>${c.foil?'<span class="badge foil">Foil</span>':''}<br><small>${c.draftList.map(esc).join(', ')}</small></td>
+      <td>${c.qty}</td>
+      <td><b>${money(c.unitPrice)}</b></td>
+      <td>${money(c.totalPrice)}</td>
+    </tr>
+  `).join(''):`<tr><td colspan="5" class="empty">No priced cards yet.</td></tr>`;
+
+  el.innerHTML=`
+    <section class="card">
+      <h2>Lifetime Summary</h2>
+      <div class="big ${cls(totalNet)}">${signed(totalNet)}</div>
+      <div class="stats" style="margin-top:8px">
+        <span>Total Value<b>${money(totalVal)}</b></span>
+        <span>Total Spent<b>${money(totalPaid)}</b></span>
+        <span>Avg +/− per Draft<b class="${cls(avgNet)}">${signed(avgNet)}</b></span>
+        <span>Drafts<b>${S.sessions.length}</b></span>
+        <span>Cards<b>${totalCards}</b></span>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="row-between" style="margin-bottom:8px">
+        <div>
+          <h2 style="margin:0">Money Spent vs. Card Value Over Time</h2>
+          <div class="legend" style="margin-top:4px">
+            <span><i class="leg-dot" style="background:var(--acc)"></i>Card Value</span>
+            <span><i class="leg-dot" style="background:var(--neg)"></i>Money Spent</span>
+          </div>
+        </div>
+        <div class="seg-btns" role="group" aria-label="Chart mode">
+          <button class="${S.chartMode==='cumulative'?'on':''}" data-act="chartMode" data-mode="cumulative">Cumulative</button>
+          <button class="${S.chartMode==='per-draft'?'on':''}" data-act="chartMode" data-mode="per-draft">Per Draft</button>
+        </div>
+      </div>
+      <div class="chart-wrap" id="chartWrap">
+        ${chartHtml}
+        <div class="chart-tip" id="chartTip"></div>
+      </div>
+    </section>
+
+    <div class="grid-2">
+      <section class="card" style="margin-bottom:0">
+        <h2>Best Events (Money-Wise)</h2>
+        <div class="wrap"><table>
+          <tr><th>Event</th><th>Value / Paid</th><th>Net +/−</th></tr>
+          ${renderEventRows(bestEvents)}
+        </table></div>
+      </section>
+      <section class="card" style="margin-bottom:0">
+        <h2>Worst Events (Money-Wise)</h2>
+        <div class="wrap"><table>
+          <tr><th>Event</th><th>Value / Paid</th><th>Net +/−</th></tr>
+          ${renderEventRows(worstEvents)}
+        </table></div>
+      </section>
+    </div>
+
+    <section class="card" style="margin-top:16px">
+      <div class="row-between" style="margin-bottom:8px">
+        <h2 style="margin:0">Most Expensive Cards</h2>
+        <div class="seg-btns" role="group" aria-label="Sort cards">
+          <button class="${S.topSort==='unit'?'on':''}" data-act="topSort" data-sort="unit">By Unit Price</button>
+          <button class="${S.topSort==='total'?'on':''}" data-act="topSort" data-sort="total">By Total Value</button>
+        </div>
+      </div>
+      <div class="wrap"><table>
+        <tr><th>#</th><th>Card &amp; Event</th><th>Qty</th><th>Unit</th><th>Total</th></tr>
+        ${topCardRows}
+      </table></div>
+    </section>
+  `;
+  attachChartEvents(series);
+}
+
+// Build Responsive SVG Line/Area Chart
+function buildChartSVG(series,mode){
+  const W=760,H=240,padL=62,padR=20,padT=18,padB=34;
+  const plotW=W-padL-padR,plotH=H-padT-padB;
+  const valKey=mode==='cumulative'?'cumVal':'val';
+  const paidKey=mode==='cumulative'?'cumPaid':'paid';
+
+  const maxY=Math.max(10,...series.map(d=>Math.max(d[valKey],d[paidKey])))*1.12;
+  const n=series.length;
+  const getX=i=>n===1?padL+plotW/2:padL+(i/(n-1))*plotW;
+  const getY=v=>padT+plotH-(v/maxY)*plotH;
+
+  // Horizontal gridlines (4 ticks)
+  let grid='';
+  for(let i=0;i<=4;i++){
+    const v=(maxY/4)*i;
+    const y=getY(v);
+    grid+=`<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W-padR}" y2="${y.toFixed(1)}" stroke="var(--bd)" stroke-dasharray="${i===0?'':'3,3'}" stroke-width="1"/>`;
+    grid+=`<text x="${padL-8}" y="${(y+4).toFixed(1)}" text-anchor="end" fill="var(--mut)" font-size="11">${esc(money(v))}</text>`;
+  }
+
+  // X-axis date labels (up to 6 evenly spaced labels)
+  let xLabels='';
+  const step=Math.max(1,Math.ceil(n/6));
+  series.forEach((d,i)=>{
+    if(i%step===0||i===n-1){
+      const x=getX(i);
+      const shortDate=d.date.length>=10?d.date.slice(5):d.date;
+      xLabels+=`<text x="${x.toFixed(1)}" y="${H-10}" text-anchor="middle" fill="var(--mut)" font-size="11">${esc(shortDate)}</text>`;
+    }
+  });
+
+  // Paths
+  const valPts=series.map((d,i)=>`${getX(i).toFixed(1)},${getY(d[valKey]).toFixed(1)}`);
+  const paidPts=series.map((d,i)=>`${getX(i).toFixed(1)},${getY(d[paidKey]).toFixed(1)}`);
+
+  let paths='';
+  if(n>1){
+    const valArea=`M ${getX(0).toFixed(1)},${(padT+plotH).toFixed(1)} L ${valPts.join(' L ')} L ${getX(n-1).toFixed(1)},${(padT+plotH).toFixed(1)} Z`;
+    paths+=`<path d="${valArea}" fill="var(--acc)" fill-opacity="0.12"/>`;
+    paths+=`<polyline fill="none" stroke="var(--neg)" stroke-width="2.2" stroke-dasharray="5,3" points="${paidPts.join(' ')}"/>`;
+    paths+=`<polyline fill="none" stroke="var(--acc)" stroke-width="2.5" points="${valPts.join(' ')}"/>`;
+  }
+
+  // Points & Hover targets
+  let dots='',hitZones='';
+  const hitW=n===1?plotW:plotW/n;
+  series.forEach((d,i)=>{
+    const cx=getX(i).toFixed(1);
+    const vy=getY(d[valKey]).toFixed(1);
+    const py=getY(d[paidKey]).toFixed(1);
+    dots+=`<circle cx="${cx}" cy="${py}" r="3.5" fill="var(--neg)"/>`;
+    dots+=`<circle cx="${cx}" cy="${vy}" r="4" fill="var(--acc)"/>`;
+    const hx=n===1?padL:Math.max(padL,getX(i)-hitW/2);
+    const hw=n===1?plotW:Math.min(W-padR-hx,hitW);
+    hitZones+=`<rect x="${hx.toFixed(1)}" y="${padT}" width="${hw.toFixed(1)}" height="${plotH}" fill="transparent" data-idx="${i}" style="cursor:crosshair"/>`;
+  });
+
+  return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Money spent vs card value chart">
+    ${grid}
+    ${xLabels}
+    ${paths}
+    <line id="chartHoverLine" x1="0" y1="${padT}" x2="0" y2="${padT+plotH}" stroke="var(--mut)" stroke-width="1" stroke-dasharray="2,2" style="display:none"/>
+    ${dots}
+    ${hitZones}
+  </svg>`;
+}
+
+function attachChartEvents(series){
+  const wrap=$('#chartWrap'),tip=$('#chartTip'),hline=$('#chartHoverLine');
+  if(!wrap||!tip)return;
+  const svg=wrap.querySelector('svg');
+  const mode=S.chartMode;
+  const valKey=mode==='cumulative'?'cumVal':'val';
+  const paidKey=mode==='cumulative'?'cumPaid':'paid';
+  const netKey=mode==='cumulative'?'cumNet':'net';
+
+  const showTip=(idx,clientX,clientY)=>{
+    const d=series[idx];if(!d)return;
+    const rect=wrap.getBoundingClientRect();
+    const svgRect=svg.getBoundingClientRect();
+    const n=series.length;
+    const vx=n===1?420:62+(idx/(n-1))*678;
+    if(hline){hline.setAttribute('x1',vx);hline.setAttribute('x2',vx);hline.style.display=''}
+    tip.innerHTML=`
+      <div style="font-weight:600;margin-bottom:2px">${esc(d.name)} <small>(${esc(d.date)})</small></div>
+      <div style="color:var(--acc)">${mode==='cumulative'?'Cumulative ':''}Value: <b>${money(d[valKey])}</b></div>
+      <div style="color:var(--neg)">${mode==='cumulative'?'Cumulative ':''}Spent: <b>${money(d[paidKey])}</b></div>
+      <div class="${cls(d[netKey])}" style="margin-top:2px;border-top:1px solid var(--bd);padding-top:2px">Net: <b>${signed(d[netKey])}</b></div>
+    `;
+    tip.style.display='block';
+    let left=(clientX-rect.left)+12;
+    if(left+tip.offsetWidth>rect.width)left=(clientX-rect.left)-tip.offsetWidth-12;
+    tip.style.left=Math.max(4,left)+'px';
+    tip.style.top=Math.max(4,(clientY-rect.top)-20)+'px';
+  };
+
+  svg.addEventListener('mousemove',e=>{
+    const r=e.target.closest('rect[data-idx]');
+    if(r)showTip(+r.dataset.idx,e.clientX,e.clientY);
+  });
+  svg.addEventListener('touchstart',e=>{
+    const r=e.target.closest('rect[data-idx]');
+    if(r&&e.touches[0])showTip(+r.dataset.idx,e.touches[0].clientX,e.touches[0].clientY);
+  },{passive:true});
+  svg.addEventListener('mouseleave',()=>{
+    tip.style.display='none';
+    if(hline)hline.style.display='none';
+  });
 }
 
 const NETMSG='Could not reach Scryfall. Download this file and open it directly in your browser (not in a preview), and check that no ad blocker is blocking api.scryfall.com.';
@@ -222,33 +618,54 @@ async function addCards(){
   if(failed.length)$('#status').textContent=showErr();
 }
 
-async function refresh(){
-  const s=cur();if(!s||!s.cards.length)return;
-  const st=$('#status2');st.textContent='Refreshing prices…';
+async function refreshCardsList(cardArrays){
+  const allCards=cardArrays.flat();
+  if(!allCards.length)return;
+  const st=$('#status2');if(st)st.textContent='Refreshing prices…';
+  const uniqueIds=[...new Set(allCards.map(c=>c.id))];
   try{
-    for(let i=0;i<s.cards.length;i+=75){
-      const ids=[...new Set(s.cards.slice(i,i+75).map(c=>c.id))];
-      const r=await fetch('https://api.scryfall.com/cards/collection',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({identifiers:ids.map(id=>({id}))})});
+    for(let i=0;i<uniqueIds.length;i+=75){
+      const batch=uniqueIds.slice(i,i+75);
+      const r=await fetch('https://api.scryfall.com/cards/collection',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({identifiers:batch.map(id=>({id}))})});
       const d=await r.json();
-      (d.data||[]).forEach(n=>s.cards.filter(c=>c.id===n.id).forEach(c=>c.prices=n.prices));
+      (d.data||[]).forEach(n=>allCards.filter(c=>c.id===n.id).forEach(c=>c.prices=n.prices));
       await sleep(110);
     }
     render();
-  }catch(e){st.textContent='Could not refresh prices: '+e.message}
+  }catch(e){if(st)st.textContent='Could not refresh prices: '+e.message}
+}
+
+async function refresh(){
+  const s=cur();if(!s||!s.cards.length)return;
+  await refreshCardsList([s.cards]);
+}
+
+async function refreshAll(){
+  const btn=$('#refAllBtn');if(btn)btn.disabled=true;
+  await refreshCardsList(S.sessions.map(s=>s.cards));
+  if($('#refAllBtn'))$('#refAllBtn').disabled=false;
 }
 
 document.addEventListener('click',e=>{
   const t=e.target.closest('[data-act]');if(!t||t.tagName==='INPUT'||t.tagName==='SELECT')return;
   const a=t.dataset.act,s=cur();
-  if(a==='new'){const id='d'+Date.now();S.sessions.unshift({id,name:'Draft '+(S.sessions.length+1),date:new Date().toISOString().slice(0,10),paidDkk:0,cards:[]});S.active=id;render()}
-  else if(a==='open'){S.active=t.dataset.id;render()}
+  if(a==='tab'){S.tab=t.dataset.tab;confirmDel=false;render()}
+  else if(a==='chartMode'){S.chartMode=t.dataset.mode;render()}
+  else if(a==='topSort'){S.topSort=t.dataset.sort;render()}
+  else if(a==='jumpDraft'){S.tab='drafts';S.active=t.dataset.id;confirmDel=false;render()}
+  else if(a==='new'){const id='d'+Date.now();S.sessions.unshift({id,name:'Draft '+(S.sessions.length+1),date:new Date().toISOString().slice(0,10),paidDkk:0,cards:[]});S.active=id;confirmDel=false;render()}
+  else if(a==='open'){S.active=t.dataset.id;confirmDel=false;render()}
+  else if(a==='closeAll'){S.active=null;render()}
   else if(a==='add')addCards();
   else if(a==='refresh')refresh();
+  else if(a==='refreshAll')refreshAll();
   else if(a==='cfg'){C={p:$('#cp').value.trim(),a:$('#ca').value.trim(),k:$('#ck').value.trim()||Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')};try{localStorage.setItem('dvt-cfg',JSON.stringify(C))}catch(e){}fillCfg();pull()}
-  else if(a==='link'){const u=location.href.split('#')[0]+'#setup='+btoa(JSON.stringify(C));(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>setSync('Setup link copied. Open it on your other device. Treat it like a password.')).catch(()=>prompt('Copy this link (treat it like a password):',u))}
+  else if(a==='link'){const u=location.href.split('#')[0]+'#setup='+btoa(JSON.stringify(C));(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>setSync('Setup link copied. Open it on your other device. Treat it like a password.')).catch(()=>setSync('Copy link from address bar after saving setup.'))}
   else if(a==='export'){const b=new Blob([JSON.stringify({sessions:S.sessions,del:S.del})],{type:'application/json'}),l=document.createElement('a');l.href=URL.createObjectURL(b);l.download='draft-backup-'+new Date().toISOString().slice(0,10)+'.json';l.click()}
   else if(a==='del'){s.cards.splice(+t.dataset.i,1);render()}
-  else if(a==='delsess'){if(confirm('Delete this draft?')){S.del[s.id]=Date.now();S.sessions=S.sessions.filter(x=>x.id!==s.id);S.active=null;render()}}
+  else if(a==='askDelSess'){confirmDel=true;render()}
+  else if(a==='cancelDelSess'){confirmDel=false;render()}
+  else if(a==='confirmDelSess'){confirmDel=false;S.del[s.id]=Date.now();S.sessions=S.sessions.filter(x=>x.id!==s.id);S.active=null;render()}
 });
 document.addEventListener('change',e=>{
   const t=e.target,a=t.dataset.act,s=cur();if(!a)return;
@@ -269,7 +686,7 @@ function merge(rem){
   const del={...S.del};for(const k in (rem.del||{}))del[k]=Math.max(del[k]||0,rem.del[k]);
   const m={};[...S.sessions,...(rem.sessions||[])].forEach(s=>{if(!m[s.id]||(s.u||0)>(m[s.id].u||0))m[s.id]=s});
   S.del=del;S.sessions=Object.values(m).filter(s=>!(del[s.id]>(s.u||0))).sort((a,b)=>b.id.localeCompare(a.id));
-  if(!cur())S.active=null;render();
+  if(S.active!=='ALL'&&!cur())S.active=null;render();
 }
 async function put(){
   const r=await fetch(furl()+'&updateMask.fieldPaths=data',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:{data:{stringValue:JSON.stringify({sessions:S.sessions,del:S.del})}}})});
