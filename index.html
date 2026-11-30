@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Draft Value Tracker</title>
+<style>
+:root{--bg:#eef1f4;--card:#fff;--tx:#14181d;--mut:#667180;--bd:#d9dee4;--pos:#12803f;--neg:#c2352b;--acc:#0f766e;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#12161b;--card:#1a2027;--tx:#e8ecf0;--mut:#8b97a5;--bd:#2c353f;--pos:#4cc38a;--neg:#ff7d70;--acc:#4fd1c5;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:860px;margin:0 auto;padding:20px 16px 60px}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;gap:12px}
+h1{font-size:20px;margin:0}h2{font-size:16px;margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:16px;margin-bottom:16px}
+input,select,textarea,button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--bd);border-radius:6px;padding:7px 10px}
+textarea{width:100%;resize:vertical}
+button{cursor:pointer}button:hover{border-color:var(--acc)}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+@media(prefers-color-scheme:dark){button.primary{color:#06201d}}
+button:disabled{opacity:.5;cursor:wait}
+:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+table{width:100%;border-collapse:collapse}
+th,td{padding:8px 6px;text-align:right;border-bottom:1px solid var(--bd);font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--mut);font-weight:500;font-size:13px}
+tr.row{cursor:pointer}tr.row:hover td{background:var(--bg)}
+tr.on td:first-child{box-shadow:inset 3px 0 var(--acc)}
+.wrap{overflow-x:auto}
+.pos{color:var(--pos)}.neg{color:var(--neg)}
+.row-flex{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+label{display:flex;flex-direction:column;font-size:13px;color:var(--mut);gap:3px}
+.big{font-size:44px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums;margin:6px 0 2px}
+.stats{display:flex;gap:28px;flex-wrap:wrap;color:var(--mut)}
+.stats b{display:block;color:var(--tx);font-size:18px;font-variant-numeric:tabular-nums}
+small{color:var(--mut)}
+input[type=number]{width:80px}
+.err{color:var(--neg);white-space:pre-wrap;font-size:13px}
+.empty{color:var(--mut);padding:10px 0}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Draft Value Tracker</h1>
+  <label>Currency
+    <select id="cur" data-act="cur"><option value="dkk">DKK (converted from EUR)</option><option value="eur">EUR (Cardmarket)</option><option value="usd">USD (TCGplayer)</option></select>
+  </label>
+</header>
+<small id="rate" style="display:block;margin:-8px 0 12px"></small>
+
+<section class="card">
+  <h2>Drafts</h2>
+  <div id="overview"></div>
+  <div class="row-flex" style="margin-top:12px">
+    <button class="primary" data-act="new">New draft</button>
+  </div>
+</section>
+
+<section id="sess"></section>
+
+<section class="card" id="addForm" style="display:none">
+  <h2>Add cards</h2>
+  <textarea id="lines" rows="6" placeholder="One card per line&#10;Lightning Bolt&#10;2 Counterspell&#10;Llanowar Elves (M19)"></textarea>
+  <div class="row-flex" style="margin-top:8px">
+    <label>Set code for all cards (optional)<input id="setcode" size="8" placeholder="e.g. TLA"></label>
+    <button class="primary" id="addBtn" data-act="add">Look up prices</button>
+  </div>
+  <small style="display:block;margin-top:8px">Just the card names, one per line. Small typos and any capitalisation are fine. Add “2 ” in front for a quantity. For a specific version use “Name (BLB 341)”, or just the collector number, “Name (341)”. Foil can be toggled afterwards.</small>
+  <div id="note" style="margin-top:8px;font-size:13px;color:var(--mut)"></div>
+  <div id="status" class="err" style="margin-top:8px"></div>
+</section>
+<section class="card">
+  <h2>Sync and backup</h2>
+  <div class="row-flex">
+    <label>Firebase project ID<input id="cp" autocomplete="off"></label>
+    <label>Firebase API key<input id="ca" autocomplete="off"></label>
+    <label>Sync key<input id="ck" autocomplete="off" placeholder="created for you"></label>
+  </div>
+  <div class="row-flex" style="margin-top:8px">
+    <button class="primary" data-act="cfg">Save and sync</button>
+    <button data-act="link">Copy setup link</button>
+    <button data-act="export">Export backup</button>
+    <label style="flex-direction:row;align-items:center;gap:6px">Import backup<input type="file" accept=".json" data-act="import"></label>
+  </div>
+  <small id="sync" style="display:block;margin-top:8px">Not syncing yet. Your data is stored in this browser only.</small>
+</section>
+</main>
+
+<script>
+const $=s=>document.querySelector(s);
+let S=null;
+try{S=JSON.parse(localStorage.getItem('dvt')||'null')}catch(e){}
+S=S||{cur:'dkk',sessions:[],active:null};
+S.rates=S.rates||{dkk:1,eur:0.134,usd:0.155};
+// Paid is stored in DKK; convert older drafts that stored it in the display currency
+S.sessions.forEach(s=>{if(s.paidDkk===undefined){s.paidDkk=(s.paid||0)/(S.rates[S.cur]||1);delete s.paid}});
+S.del=S.del||{};
+let C={};
+if(location.hash.startsWith('#setup=')){try{C=JSON.parse(atob(location.hash.slice(7)));localStorage.setItem('dvt-cfg',JSON.stringify(C))}catch(e){}history.replaceState(null,'',location.pathname+location.search)}
+else{try{C=JSON.parse(localStorage.getItem('dvt-cfg')||'{}')}catch(e){}}
+const hsh=s=>{const j=JSON.stringify([s.name,s.date,s.paidDkk,s.cards]);let h=0;for(let i=0;i<j.length;i++)h=(h*31+j.charCodeAt(i))|0;return h};
+const stamp=()=>S.sessions.forEach(s=>{const h=hsh(s);if(s.h!==h){s.h=h;s.u=Date.now()}});
+const save=()=>{stamp();try{localStorage.setItem('dvt',JSON.stringify(S))}catch(e){}push()};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const money=n=>new Intl.NumberFormat(undefined,{style:'currency',currency:S.cur.toUpperCase()}).format(n);
+const signed=n=>(n>0?'+':n<0?'−':'')+money(Math.abs(n));
+const cls=n=>n>0.004?'pos':n<-0.004?'neg':'';
+const cur=()=>S.sessions.find(s=>s.id===S.active);
+const unit=c=>{const p=c.prices||{};const k=S.cur==='dkk'?'eur':S.cur;const a=c.foil?[p[k+'_foil'],p[k]]:[p[k],p[k+'_foil']];const v=a.find(x=>x!=null);return v==null?null:parseFloat(v)/(S.cur==='dkk'?S.rates.eur:1)};
+const paidIn=s=>s.paidDkk*S.rates[S.cur];
+const val=s=>s.cards.reduce((t,c)=>t+(unit(c)||0)*c.qty,0);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+function render(){
+  $('#cur').value=S.cur;
+  $('#rate').textContent=`Paid is entered in DKK. 1 EUR = ${(1/S.rates.eur).toFixed(2)} DKK, 1 USD = ${(1/S.rates.usd).toFixed(2)} DKK.`;
+  // overview
+  let tv=0,tp=0;
+  const rows=S.sessions.map(s=>{const v=val(s),pd=paidIn(s),d=v-pd;tv+=v;tp+=pd;
+    return `<tr class="row ${s.id===S.active?'on':''}" data-act="open" data-id="${s.id}"><td>${esc(s.name)}<br><small>${esc(s.date)}</small></td><td>${money(v)}</td><td>${money(pd)}</td><td class="${cls(d)}">${signed(d)}</td></tr>`}).join('');
+  $('#overview').innerHTML=S.sessions.length
+    ?`<div class="wrap"><table><tr><th>Draft</th><th>Value</th><th>Paid</th><th>+/−</th></tr>${rows}<tr><td><b>Total</b></td><td><b>${money(tv)}</b></td><td><b>${money(tp)}</b></td><td class="${cls(tv-tp)}"><b>${signed(tv-tp)}</b></td></tr></table></div>`
+    :`<div class="empty">No drafts yet. Create one to start entering cards.</div>`;
+  // session
+  const s=cur();
+  $('#addForm').style.display=s?'':'none';
+  if(!s){$('#sess').innerHTML='';save();return}
+  const v=val(s),pd=paidIn(s),d=v-pd,n=s.cards.reduce((t,c)=>t+c.qty,0);
+  const body=s.cards.map((c,i)=>{const u=unit(c);
+    return `<tr><td>${esc(c.name)} <small>${esc(c.set)}${c.num?' #'+esc(c.num):''}</small></td>
+    <td><input type="number" min="1" value="${c.qty}" data-act="qty" data-i="${i}" aria-label="Quantity"></td>
+    <td><input type="checkbox" ${c.foil?'checked':''} data-act="foil" data-i="${i}" aria-label="Foil"></td>
+    <td>${u==null?'–':money(u)}</td><td>${u==null?'–':money(u*c.qty)}</td>
+    <td><button data-act="del" data-i="${i}" aria-label="Remove card">×</button></td></tr>`}).join('');
+  $('#sess').innerHTML=`<div class="card">
+    <div class="row-flex" style="margin-bottom:14px">
+      <label>Name<input value="${esc(s.name)}" data-act="name"></label>
+      <label>Date<input type="date" value="${esc(s.date)}" data-act="date"></label>
+      <label>Paid (DKK)<input type="number" min="0" step="0.01" value="${s.paidDkk}" data-act="paid"></label>
+    </div>
+    <div class="big ${cls(d)}">${signed(d)}</div>
+    <div class="stats"><span>Value<b>${money(v)}</b></span><span>Paid<b>${money(pd)}</b></span><span>Cards<b>${n}</b></span></div>
+    <div class="wrap" style="margin-top:14px">${s.cards.length
+      ?`<table><tr><th>Card</th><th>Qty</th><th>Foil</th><th>Each</th><th>Total</th><th></th></tr>${body}</table>`
+      :`<div class="empty">No cards yet. Paste your picks below.</div>`}</div>
+    <div class="row-flex" style="margin-top:14px">
+      <button data-act="refresh">Refresh prices</button>
+      <button data-act="delsess">Delete draft</button>
+    </div>
+    <div id="status2" class="err" style="margin-top:8px"></div>
+  </div>`;
+  save();
+}
+
+const NETMSG='Could not reach Scryfall. Download this file and open it directly in your browser (not in a preview), and check that no ad blocker is blocking api.scryfall.com.';
+async function api(path){
+  let r;try{r=await fetch('https://api.scryfall.com'+path,{headers:{'Accept':'application/json'}})}catch(e){const x=new Error(NETMSG);x.net=true;throw x}
+  return r.json();
+}
+async function look(name,set,num,tok){
+  const q=encodeURIComponent,get=async p=>{const c=await api(p);return c.object==='error'?null:c};
+  const same=c=>{const a=name.toLowerCase(),b=c.name.toLowerCase();return b.includes(a)||a.includes(b.split(' // ')[0])};
+  let c=null;
+  if(num){
+    c=await get(`/cards/${q(set.toLowerCase())}/${q(num.replace(/^0+(?=\d)/,''))}`);
+    if(!c)throw new Error(`No card found for ${set} ${num}`);
+  }else if(tok){
+    if(/^[a-z0-9]{2,5}$/i.test(tok))c=await get(`/cards/named?fuzzy=${q(name)}&set=${q(tok)}`);
+    if(!c){
+      const m=tok.match(/^([a-z]*)0*(\d+[a-z★]*)$/i);
+      if(m){
+        if(m[1]){const x=await get(`/cards/${q(m[1].toLowerCase())}/${q(m[2])}`);if(x&&same(x))c=x}
+        if(!c){
+          const d=await api(`/cards/search?q=${q(`"${name}" cn:${m[2]}`)}&unique=prints`);
+          if(d.object==='list'&&d.data.length===1)c=d.data[0];
+          else if(d.object==='list'&&d.data.length>1)throw new Error(`Several printings match #${m[2]}. Add the set code, e.g. (BLB ${m[2]})`);
+        }
+      }
+    }
+    if(!c)throw new Error(`Could not find version “${tok}”`);
+  }else{
+    const x=await api(`/cards/named?fuzzy=${q(name)}${set?'&set='+q(set):''}`);
+    if(x.object==='error')throw new Error(x.details||'Not found');
+    c=x;
+  }
+  return {id:c.id,name:c.name,set:(c.set||'').toUpperCase(),num:c.collector_number,prices:c.prices,foil:!(c.finishes||[]).includes('nonfoil')};
+}
+
+async function addCards(){
+  const s=cur();if(!s)return;
+  const lines=$('#lines').value.split('\n').map(l=>l.trim()).filter(Boolean);
+  if(!lines.length)return;
+  const btn=$('#addBtn'),st=$('#status'),failed=[],fixes=[];let netErr='';
+  const showErr=()=>failed.filter(f=>f.msg).map(f=>`${f.line}: ${f.msg}`).concat(netErr?[netErr]:[]).join('\n');
+  const defSet=$('#setcode').value.trim();S.lastSet=defSet;
+  btn.disabled=true;st.textContent='';
+  for(let i=0;i<lines.length;i++){
+    $('#addBtn').textContent=`Looking up ${i+1}/${lines.length}…`;
+    let l=lines[i],qty=1,set='',m=l.match(/^(\d+)\s*x?\s+(.+)$/i);
+    if(m){qty=+m[1];l=m[2]}
+    l=l.replace(/:\s*(Failed to fetch|No cards found|Could not reach).*$/i,'');
+    let foil=false;l=l.replace(/\s*\(?\bfoil\b\)?\s*$/i,()=>{foil=true;return ''});
+    let num='',tok='';
+    m=l.match(/^(.+?)\s*\(([^)]+)\)(?:\s+(\S+))?$/);
+    if(m){l=m[1].trim();const a=m[2].trim();
+      if(m[3]){set=a;num=m[3]}
+      else{const sp=a.split(/[\s\-\/]+/);if(sp.length>1){set=sp[0];num=sp[1]}else tok=a}}
+    if(!set&&!tok&&!num)set=defSet;
+    try{
+      const c=await look(l,set,num,tok);if(c.name.toLowerCase()!==l.toLowerCase()||num||tok)fixes.push(l+' → '+c.name+' ['+c.set+' #'+c.num+']');if(foil)c.foil=true;
+      const ex=s.cards.find(x=>x.id===c.id&&x.foil===c.foil);
+      if(ex)ex.qty+=qty;else s.cards.push({...c,qty});
+    }catch(e){if(e.net){netErr=e.message;for(let j=i;j<lines.length;j++)failed.push({line:lines[j],msg:''});break}failed.push({line:lines[i],msg:e.message})}
+    await sleep(110);
+  }
+  btn.disabled=false;btn.textContent='Look up prices';
+  $('#lines').value=failed.map(f=>f.line).join('\n');
+  $('#note').textContent=fixes.length?'Matched: '+fixes.join(', '):'';
+  $('#status').textContent=showErr();
+  render();
+  if(failed.length)$('#status').textContent=showErr();
+}
+
+async function refresh(){
+  const s=cur();if(!s||!s.cards.length)return;
+  const st=$('#status2');st.textContent='Refreshing prices…';
+  try{
+    for(let i=0;i<s.cards.length;i+=75){
+      const ids=[...new Set(s.cards.slice(i,i+75).map(c=>c.id))];
+      const r=await fetch('https://api.scryfall.com/cards/collection',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({identifiers:ids.map(id=>({id}))})});
+      const d=await r.json();
+      (d.data||[]).forEach(n=>s.cards.filter(c=>c.id===n.id).forEach(c=>c.prices=n.prices));
+      await sleep(110);
+    }
+    render();
+  }catch(e){st.textContent='Could not refresh prices: '+e.message}
+}
+
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-act]');if(!t||t.tagName==='INPUT'||t.tagName==='SELECT')return;
+  const a=t.dataset.act,s=cur();
+  if(a==='new'){const id='d'+Date.now();S.sessions.unshift({id,name:'Draft '+(S.sessions.length+1),date:new Date().toISOString().slice(0,10),paidDkk:0,cards:[]});S.active=id;render()}
+  else if(a==='open'){S.active=t.dataset.id;render()}
+  else if(a==='add')addCards();
+  else if(a==='refresh')refresh();
+  else if(a==='cfg'){C={p:$('#cp').value.trim(),a:$('#ca').value.trim(),k:$('#ck').value.trim()||Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')};try{localStorage.setItem('dvt-cfg',JSON.stringify(C))}catch(e){}fillCfg();pull()}
+  else if(a==='link'){const u=location.href.split('#')[0]+'#setup='+btoa(JSON.stringify(C));(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>setSync('Setup link copied. Open it on your other device. Treat it like a password.')).catch(()=>prompt('Copy this link (treat it like a password):',u))}
+  else if(a==='export'){const b=new Blob([JSON.stringify({sessions:S.sessions,del:S.del})],{type:'application/json'}),l=document.createElement('a');l.href=URL.createObjectURL(b);l.download='draft-backup-'+new Date().toISOString().slice(0,10)+'.json';l.click()}
+  else if(a==='del'){s.cards.splice(+t.dataset.i,1);render()}
+  else if(a==='delsess'){if(confirm('Delete this draft?')){S.del[s.id]=Date.now();S.sessions=S.sessions.filter(x=>x.id!==s.id);S.active=null;render()}}
+});
+document.addEventListener('change',e=>{
+  const t=e.target,a=t.dataset.act,s=cur();if(!a)return;
+  if(a==='import'){const f=t.files[0];if(f)f.text().then(x=>{try{merge(JSON.parse(x));setSync('Backup imported.')}catch(err){setSync('Could not read that backup file.')}});t.value='';return}
+  if(a==='cur')S.cur=t.value;
+  else if(a==='qty')s.cards[+t.dataset.i].qty=Math.max(1,parseInt(t.value)||1);
+  else if(a==='foil')s.cards[+t.dataset.i].foil=t.checked;
+  else if(a==='paid')s.paidDkk=Math.max(0,parseFloat(t.value)||0);
+  else if(a==='name')s.name=t.value||'Draft';
+  else if(a==='date')s.date=t.value;
+  else return;
+  render();
+});
+const setSync=m=>{const e=$('#sync');if(e)e.textContent=m};
+const fillCfg=()=>{$('#cp').value=C.p||'';$('#ca').value=C.a||'';$('#ck').value=C.k||''};
+const furl=()=>`https://firestore.googleapis.com/v1/projects/${C.p}/databases/(default)/documents/sync/${C.k}?key=${C.a}`;
+function merge(rem){
+  const del={...S.del};for(const k in (rem.del||{}))del[k]=Math.max(del[k]||0,rem.del[k]);
+  const m={};[...S.sessions,...(rem.sessions||[])].forEach(s=>{if(!m[s.id]||(s.u||0)>(m[s.id].u||0))m[s.id]=s});
+  S.del=del;S.sessions=Object.values(m).filter(s=>!(del[s.id]>(s.u||0))).sort((a,b)=>b.id.localeCompare(a.id));
+  if(!cur())S.active=null;render();
+}
+async function put(){
+  const r=await fetch(furl()+'&updateMask.fieldPaths=data',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:{data:{stringValue:JSON.stringify({sessions:S.sessions,del:S.del})}}})});
+  if(!r.ok)throw new Error((await r.json()).error.message);
+}
+async function pull(){
+  if(!C.p||!C.a||!C.k)return;
+  setSync('Syncing…');
+  try{
+    const r=await fetch(furl());let rem={sessions:[],del:{}};
+    if(r.ok){const d=await r.json();rem=JSON.parse(d.fields.data.stringValue)}
+    else if(r.status!==404)throw new Error((await r.json()).error.message);
+    merge(rem);await put();setSync('Synced '+new Date().toLocaleTimeString());
+  }catch(e){setSync('Sync failed: '+e.message)}
+}
+let pt;
+function push(){if(!C.k)return;clearTimeout(pt);pt=setTimeout(()=>put().then(()=>setSync('Synced '+new Date().toLocaleTimeString())).catch(e=>setSync('Sync failed: '+e.message)),1500)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});
+async function loadRates(){try{const r=await fetch('https://api.frankfurter.dev/v1/latest?base=DKK&symbols=EUR,USD');const d=await r.json();if(d.rates&&d.rates.EUR&&d.rates.USD){S.rates={dkk:1,eur:d.rates.EUR,usd:d.rates.USD};render()}}catch(e){}}
+$('#setcode').value=S.lastSet||'';
+fillCfg();render();loadRates();pull();
+</script>
+</body>
+</html>
