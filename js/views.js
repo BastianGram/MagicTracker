@@ -1,5 +1,25 @@
-import { $, S, ui, esc, money, signed, cls, cur, unit, paidIn, val, cardImgUrl } from './state.js';
+import { $, S, ui, esc, money, signed, cls, cur, unit, paidIn, val, cardImgUrl, save } from './state.js';
 import { backfillMissingImages } from './scryfall.js';
+
+function formatRecord(s, includePct = false) {
+  const w = s.wins || 0;
+  const l = s.losses || 0;
+  const d = s.draws || 0;
+  const total = w + l + d;
+  if (!total) return '–';
+  const base = `${w}–${l}${d ? `–${d}` : ''}`;
+  if (!includePct) return base;
+  const pct = Math.round((w / total) * 100);
+  return `${base} (${pct}%)`;
+}
+
+function recordClass(s) {
+  const w = s.wins || 0;
+  const l = s.losses || 0;
+  if (w > l) return 'pos';
+  if (l > w) return 'neg';
+  return '';
+}
 
 export function buildAllCards(groupIdentical = true) {
   const map = new Map();
@@ -47,7 +67,7 @@ export function buildAllCards(groupIdentical = true) {
 }
 
 export function renderDraftsView() {
-  let tv = 0, tp = 0, tc = 0;
+  let tv = 0, tp = 0, tc = 0, tw = 0, tl = 0, td = 0;
   const rows = S.sessions.map(s => {
     const v = val(s);
     const pd = paidIn(s);
@@ -55,19 +75,27 @@ export function renderDraftsView() {
     tv += v;
     tp += pd;
     tc += s.cards.reduce((t, c) => t + c.qty, 0);
+    tw += s.wins || 0;
+    tl += s.losses || 0;
+    td += s.draws || 0;
     return `<tr class="row ${s.id === S.active ? 'on' : ''}" data-act="open" data-id="${s.id}">
       <td>${esc(s.name)}<br><small>${esc(s.date)}</small></td>
+      <td class="${recordClass(s)}">${formatRecord(s)}</td>
       <td>${money(v)}</td>
       <td>${money(pd)}</td>
       <td class="${cls(d)}">${signed(d)}</td>
     </tr>`;
   }).join('');
 
+  const allRec = formatRecord({ wins: tw, losses: tl, draws: td });
+  const allRecCls = recordClass({ wins: tw, losses: tl });
+
   $('#draftList').innerHTML = S.sessions.length
     ? `<div class="wrap"><table>
-        <tr><th>Draft</th><th>Value</th><th>Paid</th><th>+/−</th></tr>
+        <tr><th>Draft</th><th>Record</th><th>Value</th><th>Paid</th><th>+/−</th></tr>
         <tr class="row all-row ${S.active === 'ALL' ? 'on' : ''}" data-act="all">
           <td><b>All Drafts Combined</b><br><small>${S.sessions.length} draft${S.sessions.length === 1 ? '' : 's'} · ${tc} cards</small></td>
+          <td class="${allRecCls}"><b>${allRec}</b></td>
           <td><b>${money(tv)}</b></td>
           <td><b>${money(tp)}</b></td>
           <td class="${cls(tv - tp)}"><b>${signed(tv - tp)}</b></td>
@@ -103,6 +131,7 @@ export function renderDraftsView() {
       <div class="stats">
         <span>Total Value<b>${money(tv)}</b></span>
         <span>Total Paid<b>${money(tp)}</b></span>
+        <span>Record<b class="${allRecCls}">${formatRecord({ wins: tw, losses: tl, draws: td }, true)}</b></span>
         <span>Total Cards<b>${tc}</b></span>
         <span>Unique Cards<b>${combined.length}</b></span>
       </div>
@@ -137,62 +166,359 @@ export function renderDraftsView() {
     </tr>`;
   }).join('');
 
-  $('#sess').innerHTML = `<div class="card">
-    <div class="row-flex" style="margin-bottom:14px">
-      <label>Name<input value="${esc(s.name)}" data-act="name"></label>
-      <label>Date<input type="date" value="${esc(s.date)}" data-act="date"></label>
-      <label>Paid (DKK)<input type="number" min="0" step="0.01" value="${s.paidDkk}" data-act="paid"></label>
+  const w = s.wins || 0;
+  const l = s.losses || 0;
+  const dr = s.draws || 0;
+  const mTotal = w + l + dr;
+  const mPct = mTotal > 0 ? Math.round((w / mTotal) * 100) + '%' : '–';
+
+  $('#sess').innerHTML = `
+    <div class="card">
+      <div class="row-flex" style="margin-bottom:14px">
+        <label>Name<input value="${esc(s.name)}" data-act="name"></label>
+        <label>Date<input type="date" value="${esc(s.date)}" data-act="date"></label>
+        <label>Paid (DKK)<input type="number" min="0" step="0.01" value="${s.paidDkk}" data-act="paid"></label>
+      </div>
+      <div class="big ${cls(d)}">${signed(d)}</div>
+      <div class="stats">
+        <span>Value<b>${money(v)}</b></span>
+        <span>Paid<b>${money(pd)}</b></span>
+        <span>Cards<b>${n}</b></span>
+      </div>
+      <div class="wrap" style="margin-top:14px">${s.cards.length
+        ? `<table><tr><th>Card</th><th>Qty</th><th>Foil</th><th>Each</th><th>Total</th><th></th></tr>${body}</table>`
+        : `<div class="empty">No cards yet. Paste your picks below.</div>`}</div>
+      <div class="row-flex" style="margin-top:14px">
+        <button data-act="refresh">Refresh prices</button>
+        <button data-act="delsess">Delete draft</button>
+      </div>
+      <div id="status2" class="err" style="margin-top:8px"></div>
     </div>
-    <div class="big ${cls(d)}">${signed(d)}</div>
-    <div class="stats">
-      <span>Value<b>${money(v)}</b></span>
-      <span>Paid<b>${money(pd)}</b></span>
-      <span>Cards<b>${n}</b></span>
+
+    <div class="card" style="margin-top:16px">
+      <div class="section-head">
+        <h2>Match Record</h2>
+        <span id="recSummaryBadge" class="${recordClass(s)}" style="font-weight:700;font-size:15px">${formatRecord(s, true)}</span>
+      </div>
+      <div class="row-flex" style="margin-bottom:14px">
+        <label style="max-width:110px">Wins<input type="number" min="0" max="99" value="${w}" data-rec="wins"></label>
+        <label style="max-width:110px">Losses<input type="number" min="0" max="99" value="${l}" data-rec="losses"></label>
+        <label style="max-width:110px">Draws<input type="number" min="0" max="99" value="${dr}" data-rec="draws"></label>
+      </div>
+      <div class="stats">
+        <span>Record<b id="recStatText" class="${recordClass(s)}">${formatRecord(s)}</b></span>
+        <span>Win Rate<b id="recStatPct" class="${recordClass(s)}">${mPct}</b></span>
+        <span>Matches Played<b id="recStatTotal">${mTotal}</b></span>
+      </div>
     </div>
-    <div class="wrap" style="margin-top:14px">${s.cards.length
-      ? `<table><tr><th>Card</th><th>Qty</th><th>Foil</th><th>Each</th><th>Total</th><th></th></tr>${body}</table>`
-      : `<div class="empty">No cards yet. Paste your picks below.</div>`}</div>
-    <div class="row-flex" style="margin-top:14px">
-      <button data-act="refresh">Refresh prices</button>
-      <button data-act="delsess">Delete draft</button>
-    </div>
-    <div id="status2" class="err" style="margin-top:8px"></div>
-  </div>`;
+  `;
+
+  $('#sess').querySelectorAll('[data-rec]').forEach(inp => {
+    const updateRec = () => {
+      const field = inp.dataset.rec;
+      s[field] = Math.max(0, parseInt(inp.value, 10) || 0);
+      save();
+
+      const nw = s.wins || 0;
+      const nl = s.losses || 0;
+      const nd = s.draws || 0;
+      const nm = nw + nl + nd;
+      const rc = recordClass(s);
+
+      const badge = $('#recSummaryBadge');
+      const stText = $('#recStatText');
+      const stPct = $('#recStatPct');
+      const stTot = $('#recStatTotal');
+      if (badge) { badge.className = rc; badge.textContent = formatRecord(s, true); }
+      if (stText) { stText.className = rc; stText.textContent = formatRecord(s); }
+      if (stPct) { stPct.className = rc; stPct.textContent = nm > 0 ? Math.round((nw / nm) * 100) + '%' : '–'; }
+      if (stTot) { stTot.textContent = nm; }
+
+      const sideCell = document.querySelector(`#draftList tr[data-id="${s.id}"] td:nth-child(2)`);
+      if (sideCell) {
+        sideCell.className = rc;
+        sideCell.textContent = formatRecord(s);
+      }
+    };
+    inp.addEventListener('input', updateRec);
+    inp.addEventListener('change', updateRec);
+  });
 }
 
 export function renderOverview() {
   document.querySelectorAll('[data-act="chartMode"]').forEach(b => b.classList.toggle('active', b.dataset.mode === S.chartMode));
   document.querySelectorAll('[data-act="topSort"]').forEach(b => b.classList.toggle('active', b.dataset.sort === S.topSort));
 
+  const viewMode = S.overviewView || 'value';
+  const summaryEl = $('#overviewSummary');
+
+  // Inject single toggle button directly above #overviewSummary
+  let modeBar = $('#overviewModeBar');
+  if (!modeBar && summaryEl?.parentElement) {
+    modeBar = document.createElement('div');
+    modeBar.id = 'overviewModeBar';
+    modeBar.style.cssText = 'display:flex;justify-content:flex-end;margin-bottom:14px';
+    modeBar.innerHTML = `<button type="button" id="overviewToggleBtn"></button>`;
+    summaryEl.parentElement.insertBefore(modeBar, summaryEl);
+
+    $('#overviewToggleBtn').addEventListener('click', () => {
+      S.overviewView = (S.overviewView || 'value') === 'value' ? 'performance' : 'value';
+      save(true);
+      renderOverview();
+    });
+  }
+  const toggleBtn = $('#overviewToggleBtn');
+  if (toggleBtn) {
+    toggleBtn.textContent = viewMode === 'value'
+      ? 'Performance'
+      : 'Value';
+  }
+
+  // Toggle visibility of Value-only vs Performance-only sections
+  const topCardsCard = $('#topCards')?.closest('.card');
+  if (topCardsCard) topCardsCard.style.display = viewMode === 'value' ? '' : 'none';
+
+  let wrCard = $('#winrateOverview');
+  if (!wrCard && $('#chartWrap')?.parentElement) {
+    wrCard = document.createElement('div');
+    wrCard.id = 'winrateOverview';
+    wrCard.className = 'card';
+    wrCard.style.marginTop = '16px';
+    $('#chartWrap').parentElement.insertAdjacentElement('afterend', wrCard);
+  }
+  if (wrCard) wrCard.style.display = viewMode === 'performance' ? '' : 'none';
+
   if (!S.sessions.length) {
-    $('#overviewSummary').innerHTML = '';
-    $('#chartWrap').innerHTML = `<div class="empty">Add some drafts to see your spending and card value over time.</div>`;
+    summaryEl.innerHTML = '';
+    $('#chartWrap').innerHTML = `<div class="empty">Add some drafts to see your stats over time.</div>`;
     $('#bestEvents').innerHTML = `<div class="empty">No events yet.</div>`;
     $('#worstEvents').innerHTML = `<div class="empty">No events yet.</div>`;
     $('#topCards').innerHTML = `<div class="empty">No cards yet.</div>`;
+    if (wrCard) wrCard.innerHTML = '';
     return;
   }
 
   const chrono = [...S.sessions].sort((a, b) => (a.date || '').localeCompare(b.date || '') || a.id.localeCompare(b.id));
-  let cumPaid = 0, cumVal = 0;
+  let cumPaid = 0, cumVal = 0, totW = 0, totL = 0, totD = 0;
+
   const points = chrono.map(s => {
     const p = paidIn(s);
     const v = val(s);
+    const w = s.wins || 0;
+    const l = s.losses || 0;
+    const d = s.draws || 0;
+    const m = w + l + d;
+
     cumPaid += p;
     cumVal += v;
+    totW += w;
+    totL += l;
+    totD += d;
+
+    const cumMatches = totW + totL + totD;
+    const draftPct = m > 0 ? (w / m) * 100 : null;
+    const cumPct = cumMatches > 0 ? (totW / cumMatches) * 100 : null;
+
     return {
       id: s.id,
       name: s.name,
       date: s.date || 'No date',
       paid: S.chartMode === 'cumulative' ? cumPaid : p,
       val: S.chartMode === 'cumulative' ? cumVal : v,
-      net: v - p
+      net: v - p,
+      rec: formatRecord(s, true),
+      cumRec: `${totW}–${totL}${totD ? `–${totD}` : ''}`,
+      matches: m,
+      winPct: S.chartMode === 'cumulative' ? cumPct : draftPct,
+      draftWinPct: draftPct
     };
   });
 
+  const totMatches = totW + totL + totD;
+  const overallWinRate = totMatches > 0 ? ((totW / totMatches) * 100).toFixed(1) + '%' : '–';
+  const overallRecStr = totMatches > 0 ? `${totW}–${totL}${totD ? `–${totD}` : ''}` : '–';
+  const winRateCls = totMatches === 0 ? '' : totW > totL ? 'pos' : totL > totW ? 'neg' : '';
+
+  const rankedEvents = S.sessions.map(s => {
+    const v = val(s);
+    const p = paidIn(s);
+    const w = s.wins || 0;
+    const l = s.losses || 0;
+    const d = s.draws || 0;
+    const m = w + l + d;
+    return {
+      id: s.id,
+      name: s.name,
+      date: s.date,
+      val: v,
+      paid: p,
+      net: v - p,
+      wins: w,
+      losses: l,
+      matches: m,
+      winPct: m > 0 ? (w / m) * 100 : -1,
+      rec: formatRecord(s, true),
+      recCls: recordClass(s)
+    };
+  });
+
+  // =========================================================================
+  // PERFORMANCE (WIN RATE) OVERVIEW
+  // =========================================================================
+  if (viewMode === 'performance') {
+    const playedEvents = rankedEvents.filter(e => e.matches > 0);
+    const winningDrafts = playedEvents.filter(e => e.wins > e.losses).length;
+    const trophies = playedEvents.filter(e => e.losses === 0 && e.wins >= 3).length;
+    const avgWins = playedEvents.length > 0
+      ? (totW / playedEvents.length).toFixed(1)
+      : '–';
+
+    summaryEl.innerHTML = `
+      <span>Overall Record<b class="${winRateCls}">${overallRecStr}</b></span>
+      <span>Match Win Rate<b class="${winRateCls}">${overallWinRate}</b></span>
+      <span>Winning Drafts<b>${winningDrafts} / ${playedEvents.length}</b></span>
+      <span>Avg Wins / Draft<b>${avgWins}</b></span>
+      <span>Undefeated (3–0+)<b>${trophies}</b></span>
+    `;
+
+    const perfPoints = points.filter(p => p.winPct !== null);
+    if (!perfPoints.length) {
+      $('#chartWrap').innerHTML = `<div class="empty">Enter wins and losses on a draft to chart your win rate over time.</div>`;
+    } else {
+      const W = 760, H = 250, padL = 54, padR = 20, padT = 18, padB = 34;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const xAt = i => perfPoints.length === 1 ? padL + plotW / 2 : padL + (i / (perfPoints.length - 1)) * plotW;
+      const yAt = pct => padT + plotH - (pct / 100) * plotH;
+
+      const gridLines = [0, 25, 50, 75, 100].map(pct => {
+        const y = yAt(pct);
+        const isFifty = pct === 50;
+        return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="${isFifty ? 'var(--mut)' : 'var(--bd)'}" stroke-dasharray="${pct === 0 ? '' : '3,3'}" opacity="${isFifty ? '0.65' : '1'}"/>
+          <text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="var(--mut)" font-size="11">${pct}%</text>`;
+      }).join('');
+
+      const wrCoords = perfPoints.map((p, i) => `${xAt(i).toFixed(1)},${yAt(p.winPct).toFixed(1)}`).join(' ');
+      const areaCoords = perfPoints.length > 1
+        ? `${xAt(0).toFixed(1)},${yAt(0).toFixed(1)} ${wrCoords} ${xAt(perfPoints.length - 1).toFixed(1)},${yAt(0).toFixed(1)}`
+        : '';
+
+      const step = Math.max(1, Math.ceil(perfPoints.length / 6));
+      const xLabels = perfPoints.map((p, i) => {
+        if (i % step !== 0 && i !== perfPoints.length - 1) return '';
+        return `<text x="${xAt(i).toFixed(1)}" y="${H - 10}" text-anchor="middle" fill="var(--mut)" font-size="11">${esc(p.date)}</text>`;
+      }).join('');
+
+      const dots = perfPoints.map((p, i) => {
+        const cx = xAt(i).toFixed(1);
+        const cy = yAt(p.winPct).toFixed(1);
+        return `<g class="chart-pt" data-idx="${i}" style="cursor:pointer">
+          <circle cx="${cx}" cy="${cy}" r="5" fill="var(--acc)"/>
+          <rect x="${(xAt(i) - 18).toFixed(1)}" y="${padT}" width="36" height="${plotH}" fill="transparent"/>
+        </g>`;
+      }).join('');
+
+      $('#chartWrap').innerHTML = `
+        <div id="chartTip" class="chart-tip"></div>
+        <svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Match win rate over time">
+          ${gridLines}
+          ${areaCoords ? `<polygon points="${areaCoords}" fill="var(--acc)" opacity="0.10"/>` : ''}
+          ${perfPoints.length > 1 ? `<polyline fill="none" stroke="var(--acc)" stroke-width="2.5" points="${wrCoords}"/>` : ''}
+          ${xLabels}
+          ${dots}
+        </svg>
+        <div class="chart-legend">
+          <span><i class="legend-dot" style="background:var(--acc)"></i>Match Win Rate (${S.chartMode === 'cumulative' ? 'Cumulative' : 'Per Draft'})</span>
+          <span><i class="legend-dot" style="background:var(--mut)"></i>50% Break-Even Line</span>
+        </div>
+      `;
+
+      const tip = $('#chartTip');
+      $('#chartWrap').querySelectorAll('.chart-pt').forEach(el => {
+        const show = () => {
+          const p = perfPoints[+el.dataset.idx];
+          const wrCls = p.winPct > 50 ? 'pos' : p.winPct < 50 ? 'neg' : '';
+          tip.innerHTML = `<b>${esc(p.name)}</b> <small>(${esc(p.date)})</small><br>
+            Draft Record: <b>${esc(p.rec)}</b><br>
+            ${S.chartMode === 'cumulative' ? `Running Record: <b>${esc(p.cumRec)}</b><br>` : ''}
+            Win Rate: <b class="${wrCls}">${p.winPct.toFixed(1)}%</b>`;
+          tip.style.display = 'block';
+          const pct = +el.dataset.idx / Math.max(1, perfPoints.length - 1);
+          tip.style.left = pct > 0.65 ? 'auto' : Math.max(8, pct * 75) + '%';
+          tip.style.right = pct > 0.65 ? '8px' : 'auto';
+          tip.style.top = '8px';
+        };
+        el.addEventListener('mouseenter', show);
+        el.addEventListener('click', () => {
+          S.active = perfPoints[+el.dataset.idx].id;
+          S.tab = 'drafts';
+          document.dispatchEvent(new CustomEvent('dvt:rerender'));
+        });
+      });
+      $('#chartWrap').addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+    }
+
+    const bestPerf = [...playedEvents]
+      .sort((a, b) => (b.winPct - a.winPct) || (b.wins - a.wins) || (b.net - a.net))
+      .slice(0, 5);
+    const worstPerf = [...playedEvents]
+      .sort((a, b) => (a.winPct - b.winPct) || (a.wins - b.wins) || (a.net - b.net))
+      .slice(0, 5);
+
+    const perfEventTable = list => list.length
+      ? `<div class="wrap"><table>
+          <tr><th>Event</th><th>Record</th><th>Win %</th><th>Net +/−</th></tr>
+          ${list.map((e, idx) => `<tr class="row" data-act="openDraftFromOverview" data-id="${e.id}">
+            <td><span class="rank-num">${idx + 1}.</span>${esc(e.name)}<br><small style="padding-left:22px">${esc(e.date)}</small></td>
+            <td class="${e.recCls}"><b>${e.wins}–${e.losses}</b></td>
+            <td class="${e.recCls}"><b>${Math.round(e.winPct)}%</b></td>
+            <td class="${cls(e.net)}">${signed(e.net)}</td>
+          </tr>`).join('')}
+        </table></div>`
+      : `<div class="empty">No recorded matches yet.</div>`;
+
+    $('#bestEvents').innerHTML = perfEventTable(bestPerf);
+    $('#worstEvents').innerHTML = perfEventTable(worstPerf);
+
+    if (wrCard) {
+      const perDraftRows = [...S.sessions]
+        .sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.id.localeCompare(a.id))
+        .map(s => {
+          const w = s.wins || 0;
+          const l = s.losses || 0;
+          const d = s.draws || 0;
+          const m = w + l + d;
+          const pct = m > 0 ? ((w / m) * 100).toFixed(0) + '%' : '–';
+          const net = val(s) - paidIn(s);
+          return `<tr class="row" data-act="openDraftFromOverview" data-id="${s.id}">
+            <td>${esc(s.name)}<br><small>${esc(s.date)}</small></td>
+            <td class="${recordClass(s)}"><b>${formatRecord(s)}</b></td>
+            <td class="${recordClass(s)}">${pct}</td>
+            <td class="${cls(net)}">${signed(net)}</td>
+          </tr>`;
+        }).join('');
+
+      wrCard.innerHTML = `
+        <div class="section-head">
+          <h2>All Drafts Performance</h2>
+          <span class="${winRateCls}" style="font-weight:600">${overallRecStr} · ${overallWinRate} overall</span>
+        </div>
+        <div class="wrap"><table>
+          <tr><th>Draft</th><th>Record</th><th>Win Rate</th><th>Net +/−</th></tr>
+          ${perDraftRows}
+        </table></div>
+      `;
+    }
+    return;
+  }
+
+  // =========================================================================
+  // VALUE (MONEY) OVERVIEW
+  // =========================================================================
   const netTotal = cumVal - cumPaid;
   const roi = cumPaid > 0 ? ((cumVal / cumPaid) * 100).toFixed(0) + '%' : '–';
-  $('#overviewSummary').innerHTML = `
+
+  summaryEl.innerHTML = `
     <span>Total Card Value<b>${money(cumVal)}</b></span>
     <span>Total Money Spent<b>${money(cumPaid)}</b></span>
     <span>Net Profit / Loss<b class="${cls(netTotal)}">${signed(netTotal)}</b></span>
@@ -274,11 +600,6 @@ export function renderOverview() {
   });
   $('#chartWrap').addEventListener('mouseleave', () => { tip.style.display = 'none'; });
 
-  const rankedEvents = S.sessions.map(s => {
-    const v = val(s);
-    const p = paidIn(s);
-    return { id: s.id, name: s.name, date: s.date, val: v, paid: p, net: v - p };
-  });
   const best = [...rankedEvents].sort((a, b) => b.net - a.net).slice(0, 5);
   const worst = [...rankedEvents].sort((a, b) => a.net - b.net).slice(0, 5);
 

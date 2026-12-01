@@ -10,12 +10,14 @@ function storageKey(uid) {
 function readStateFor(uid) {
   let raw = null;
   try {
-    // Migrate legacy 'dvt' key once into guest storage if present
-    const legacy = localStorage.getItem('dvt');
-    if (legacy && !localStorage.getItem(storageKey(uid))) {
-      raw = JSON.parse(legacy);
-      localStorage.removeItem('dvt');
-    } else {
+    if (!uid) {
+      const legacy = localStorage.getItem('dvt');
+      if (legacy && !localStorage.getItem(storageKey(null))) {
+        raw = JSON.parse(legacy);
+        localStorage.removeItem('dvt');
+      }
+    }
+    if (!raw) {
       raw = JSON.parse(localStorage.getItem(storageKey(uid)) || 'null');
     }
   } catch (e) {}
@@ -27,12 +29,16 @@ function readStateFor(uid) {
   next.topSort = next.topSort || 'unit';
   next.del = next.del || {};
   next.sessions = next.sessions || [];
+  next.overviewView = next.overviewView || 'value';
 
   next.sessions.forEach(s => {
     if (s.paidDkk === undefined) {
       s.paidDkk = (s.paid || 0) / (next.rates[next.cur] || 1);
       delete s.paid;
     }
+    s.wins = Number.isFinite(s.wins) ? s.wins : 0;
+    s.losses = Number.isFinite(s.losses) ? s.losses : 0;
+    s.draws = Number.isFinite(s.draws) ? s.draws : 0;
   });
   return next;
 }
@@ -47,39 +53,17 @@ currentOwner = initialUid || 'guest';
 
 export const S = readStateFor(initialUid);
 
-export function switchUserState(uid, importGuestDrafts = false) {
-  const prevOwner = currentOwner;
-  const guestSessions = importGuestDrafts && prevOwner === 'guest' ? [...S.sessions] : [];
-  const guestDel = importGuestDrafts && prevOwner === 'guest' ? { ...S.del } : {};
-
-  if (importGuestDrafts && prevOwner === 'guest' && guestSessions.length) {
-    try {
-      localStorage.removeItem(storageKey(null));
-    } catch (e) {}
-  }
-
+export function switchUserState(uid) {
   currentOwner = uid || 'guest';
   const loaded = readStateFor(uid);
 
-  // Replace S properties in-place so all modules keep the same reference
   Object.keys(S).forEach(k => delete S[k]);
   Object.assign(S, loaded);
-
-  if (guestSessions.length) {
-    const byId = {};
-    [...S.sessions, ...guestSessions].forEach(s => {
-      if (!byId[s.id] || (s.u || 0) > (byId[s.id].u || 0)) byId[s.id] = s;
-    });
-    S.del = { ...S.del, ...guestDel };
-    S.sessions = Object.values(byId)
-      .filter(s => !(S.del[s.id] > (s.u || 0)))
-      .sort((a, b) => b.id.localeCompare(a.id));
-  }
 
   ui.flipped.clear();
   ui.modalKey = null;
   ui.autoBackfillTried = false;
-  save(true); // Save locally without pushing before initial pull()
+  save(true);
 }
 
 export const ui = {
@@ -131,7 +115,7 @@ export const cardImgUrl = (c, face = 0) => {
 };
 
 const hsh = s => {
-  const j = JSON.stringify([s.name, s.date, s.paidDkk, s.cards]);
+  const j = JSON.stringify([s.name, s.date, s.paidDkk, s.wins || 0, s.losses || 0, s.draws || 0, s.cards]);
   let h = 0;
   for (let i = 0; i < j.length; i++) h = (h * 31 + j.charCodeAt(i)) | 0;
   return h;

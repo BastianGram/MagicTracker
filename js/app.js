@@ -6,7 +6,6 @@ import { signIn, signUp, signInWithGoogle, signOut, onAuthChange, renderAuthBar,
 
 export function render() {
   $('#cur').value = S.cur;
-  $('#rate').textContent = `Paid is entered in DKK. 1 EUR = ${(1 / S.rates.eur).toFixed(2)} DKK, 1 USD = ${(1 / S.rates.usd).toFixed(2)} DKK.`;
 
   const totalCardCount = S.sessions.reduce((t, s) => t + s.cards.reduce((ct, c) => ct + c.qty, 0), 0);
   $('#cardsTabBadge').textContent = totalCardCount;
@@ -36,11 +35,7 @@ export function render() {
 onSavePush(push);
 onSyncRender(render);
 onAuthChange(auth => {
-  const hadGuestDrafts = !auth ? false : S.sessions.length > 0;
-  const shouldImport = hadGuestDrafts && confirm(
-    `You have ${S.sessions.length} draft(s) saved locally while signed out. Add them to ${auth.email}?`
-  );
-  switchUserState(auth?.uid || null, shouldImport);
+  switchUserState(auth?.uid || null);
   renderAuthBar();
   fillCfg();
   render();
@@ -85,6 +80,16 @@ document.addEventListener('click', async e => {
 
   const t = e.target.closest('[data-act]');
   if (!t || t.tagName === 'INPUT' || t.tagName === 'SELECT') return;
+
+  const act = t.dataset.act;
+  if (act === 'name') { s.name = t.value; save(); render(); }
+  if (act === 'date') { s.date = t.value; save(); render(); }
+  if (act === 'paid') { s.paidDkk = Math.max(0, parseFloat(t.value) || 0); save(); render(); }
+  if (act === 'wins' || act === 'losses' || act === 'draws') {
+    s[act] = Math.max(0, parseInt(t.value, 10) || 0);
+    save();
+    render();
+  }
 
   const a = t.dataset.act;
   const s = cur();
