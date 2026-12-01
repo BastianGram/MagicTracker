@@ -1,4 +1,5 @@
-import { $, S, C, cur, setConfig } from './state.js';
+import { $, S, cur } from './state.js';
+import { FIREBASE_CONFIG, getAuth, getValidAuth } from './auth.js';
 
 let renderCallback = () => {};
 export const onSyncRender = fn => { renderCallback = fn; };
@@ -7,12 +8,11 @@ export const setSync = (m, state = '') => {
   const e = $('#sync');
   if (e) e.textContent = m;
   const pill = $('#syncPill');
+  const auth = getAuth();
   if (pill) {
     pill.className = 'sync-pill' + (state ? ' ' + state : '');
-    if (!C.p || !C.a || !C.k) {
-      pill.textContent = 'Not configured';
-    } else if (state === 'ok') {
-      pill.textContent = '● ' + m;
+    if (!auth || !auth.uid) {
+      pill.textContent = 'Local only';
     } else if (state === 'err') {
       pill.textContent = '● Sync error';
     } else {
@@ -22,17 +22,16 @@ export const setSync = (m, state = '') => {
 };
 
 export const fillCfg = () => {
-  $('#cp').value = C.p || '';
-  $('#ca').value = C.a || '';
-  $('#ck').value = C.k || '';
-  if (!C.p || !C.a || !C.k) {
-    setSync('Not syncing yet. Your data is stored in this browser only.');
+  const auth = getAuth();
+  if (!auth || !auth.uid) {
+    setSync('Signed out. Data is saved in this browser only.');
   } else {
-    setSync('Configured', 'ok');
+    setSync(`Signed in as ${auth.email}`, 'ok');
   }
 };
 
-const furl = () => `https://firestore.googleapis.com/v1/projects/${C.p}/databases/(default)/documents/sync/${C.k}?key=${C.a}`;
+const furl = uid =>
+  `https://firestore.googleapis.com/v1/projects/${FIREBASE_CONFIG.projectId}/databases/(default)/documents/users/${uid}?key=${FIREBASE_CONFIG.apiKey}`;
 
 export function merge(rem) {
   const del = { ...S.del };
@@ -51,10 +50,13 @@ export function merge(rem) {
   renderCallback();
 }
 
-async function put() {
-  const r = await fetch(furl() + '&updateMask.fieldPaths=data', {
+async function put(auth) {
+  const r = await fetch(furl(auth.uid) + '&updateMask.fieldPaths=data', {
     method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${auth.idToken}`
+    },
     body: JSON.stringify({
       fields: {
         data: {
@@ -63,23 +65,28 @@ async function put() {
       }
     })
   });
-  if (!r.ok) throw new Error((await r.json()).error.message);
+  if (!r.ok) throw new Error((await r.json()).error?.message || 'Save failed');
 }
 
 export async function pull() {
-  if (!C.p || !C.a || !C.k) return;
+  const auth = await getValidAuth();
+  if (!auth) return;
   setSync('Syncing…');
   try {
-    const r = await fetch(furl());
+    const r = await fetch(furl(auth.uid), {
+      headers: { 'Authorization': `Bearer ${auth.idToken}` }
+    });
     let rem = { sessions: [], del: {} };
     if (r.ok) {
       const d = await r.json();
-      rem = JSON.parse(d.fields.data.stringValue);
+      if (d.fields?.data?.stringValue) {
+        rem = JSON.parse(d.fields.data.stringValue);
+      }
     } else if (r.status !== 404) {
-      throw new Error((await r.json()).error.message);
+      throw new Error((await r.json()).error?.message || 'Sync failed');
     }
     merge(rem);
-    await put();
+    await put(auth);
     setSync('Synced ' + new Date().toLocaleTimeString(), 'ok');
   } catch (e) {
     setSync('Sync failed: ' + e.message, 'err');
@@ -88,36 +95,15 @@ export async function pull() {
 
 let pt;
 export function push() {
-  if (!C.k || !C.p || !C.a) return;
+  if (!getAuth()) return;
   clearTimeout(pt);
-  pt = setTimeout(() => {
-    put()
+  pt = setTimeout(async () => {
+    const auth = await getValidAuth();
+    if (!auth) return;
+    put(auth)
       .then(() => setSync('Synced ' + new Date().toLocaleTimeString(), 'ok'))
       .catch(e => setSync('Sync failed: ' + e.message, 'err'));
   }, 1500);
-}
-
-export function saveConfig() {
-  const k = $('#ck').value.trim() || Array.from(
-    crypto.getRandomValues(new Uint8Array(16)),
-    b => b.toString(16).padStart(2, '0')
-  ).join('');
-  setConfig({
-    p: $('#cp').value.trim(),
-    a: $('#ca').value.trim(),
-    k
-  });
-  fillCfg();
-  pull();
-  const det = $('#syncDetails');
-  if (det) det.open = false;
-}
-
-export function copySetupLink() {
-  const u = location.href.split('#')[0] + '#setup=' + btoa(JSON.stringify(C));
-  (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject())
-    .then(() => setSync('Setup link copied. Open it on your other device. Treat it like a password.', 'ok'))
-    .catch(() => prompt('Copy this link (treat it like a password):', u));
 }
 
 export function exportBackup() {

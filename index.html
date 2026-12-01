@@ -17,13 +17,16 @@
       <button class="tab-btn" role="tab" aria-selected="false" data-act="tab" data-tab="cards">My Cards <span id="cardsTabBadge" class="tab-badge">0</span></button>
     </nav>
   </div>
-  <label>Currency
-    <select id="cur" data-act="cur">
-      <option value="dkk">DKK (converted from EUR)</option>
-      <option value="eur">EUR (Cardmarket)</option>
-      <option value="usd">USD (TCGplayer)</option>
-    </select>
-  </label>
+  <div class="header-right">
+    <label>Currency
+      <select id="cur" data-act="cur">
+        <option value="dkk">DKK (converted from EUR)</option>
+        <option value="eur">EUR (Cardmarket)</option>
+        <option value="usd">USD (TCGplayer)</option>
+      </select>
+    </label>
+    <div id="authBar" class="auth-bar"></div>
+  </div>
 </header>
 <small id="rate" class="rate-note"></small>
 
@@ -128,31 +131,43 @@
 <!-- COMPACT SYNC & BACKUP DRAWER -->
 <details class="sync-drawer" id="syncDetails">
   <summary class="sync-summary">
-    <span class="sync-title">Sync and backup</span>
-    <span id="syncPill" class="sync-pill">Not configured</span>
+    <span class="sync-title">Cloud sync &amp; JSON backup</span>
+    <span id="syncPill" class="sync-pill">Local only</span>
   </summary>
   <div class="sync-body">
     <div class="row-flex">
-      <label>Firebase project ID<input id="cp" autocomplete="off"></label>
-      <label>Firebase API key<input id="ca" type="password" autocomplete="off"></label>
-      <label>Sync key<input id="ck" autocomplete="off" placeholder="created for you"></label>
-    </div>
-    <div class="row-flex" style="margin-top:8px">
-      <button class="primary" data-act="cfg">Save and sync</button>
-      <button data-act="link">Copy setup link</button>
       <button data-act="export">Export backup</button>
       <label class="file-label">Import backup<input type="file" accept=".json" data-act="import"></label>
     </div>
-    <small id="sync" class="help-text">Not syncing yet. Your data is stored in this browser only.</small>
+    <small id="sync" class="help-text">Signed out. Data is saved in this browser only.</small>
   </div>
 </details>
 </main>
 
-<!-- LIGHTBOX MODAL -->
+<!-- CARD LIGHTBOX MODAL -->
 <div id="cardModal" class="modal-backdrop" style="display:none" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
   <div class="modal-card">
     <button class="modal-close" data-act="closeModal" aria-label="Close">×</button>
     <div id="modalBody" class="modal-body"></div>
+  </div>
+</div>
+
+<!-- AUTH MODAL -->
+<div id="authModal" class="modal-backdrop" style="display:none" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+  <div class="modal-card auth-modal-card">
+    <button class="modal-close" data-act="closeAuth" aria-label="Close">×</button>
+    <h2 id="authTitle" style="margin-bottom:4px">Sign in</h2>
+    <p id="authSub" class="auth-sub">Sign in to sync your drafts and card collection across devices.</p>
+    <form id="authForm" class="auth-form">
+      <label>Email<input id="authEmail" type="email" required autocomplete="email"></label>
+      <label>Password<input id="authPassword" type="password" required minlength="6" autocomplete="current-password"></label>
+      <div id="authErr" class="err"></div>
+      <button type="submit" id="authSubmitBtn" class="primary">Sign in</button>
+    </form>
+    <div class="auth-switch">
+      <span id="authSwitchText">Don't have an account?</span>
+      <button type="button" id="authSwitchBtn" class="link-btn" data-act="openAuth" data-mode="signup">Create one</button>
+    </div>
   </div>
 </div>
 

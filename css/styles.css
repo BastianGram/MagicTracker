@@ -52,11 +52,26 @@ header {
   flex-wrap: wrap;
 }
 
-.header-left {
+.header-left, .header-right {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
   flex-wrap: wrap;
+}
+
+.auth-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.auth-user {
+  font-size: 13px;
+  color: var(--mut);
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 h1 { font-size: 20px; margin: 0; }
@@ -542,7 +557,7 @@ input[type=number] { width: 80px; }
   font-variant-numeric: tabular-nums;
 }
 
-/* Lightbox Modal */
+/* Modals (Card Lightbox + Auth Modal) */
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -565,6 +580,42 @@ input[type=number] { width: 80px; }
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
   max-height: 92vh;
   overflow-y: auto;
+}
+
+.auth-modal-card {
+  max-width: 400px;
+}
+
+.auth-sub {
+  margin: 0 0 14px;
+  font-size: 13.5px;
+  color: var(--mut);
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.auth-switch {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--bd);
+  font-size: 13px;
+  color: var(--mut);
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.link-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--acc);
+  font-weight: 600;
+  text-decoration: underline;
 }
 
 .modal-close {

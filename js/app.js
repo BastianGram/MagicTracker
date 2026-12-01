@@ -1,7 +1,8 @@
 import { $, S, ui, cur, save, onSavePush } from './state.js';
 import { addCards, refreshSessions, backfillMissingImages, loadRates } from './scryfall.js';
-import { fillCfg, pull, push, saveConfig, copySetupLink, exportBackup, importBackup, onSyncRender } from './sync.js';
+import { fillCfg, pull, push, exportBackup, importBackup, onSyncRender } from './sync.js';
 import { renderDraftsView, renderOverview, renderCardsView, renderModal } from './views.js';
+import { signIn, signUp, signOut, onAuthChange, renderAuthBar, openAuthModal, closeAuthModal } from './auth.js';
 
 export function render() {
   $('#cur').value = S.cur;
@@ -34,12 +35,45 @@ export function render() {
 
 onSavePush(push);
 onSyncRender(render);
+onAuthChange(auth => {
+  renderAuthBar();
+  fillCfg();
+  if (auth) pull();
+});
 document.addEventListener('dvt:rerender', render);
+
+document.addEventListener('submit', async e => {
+  if (e.target.id !== 'authForm') return;
+  e.preventDefault();
+  const modal = $('#authModal');
+  const mode = modal.dataset.mode || 'signin';
+  const email = $('#authEmail').value.trim();
+  const password = $('#authPassword').value;
+  const btn = $('#authSubmitBtn');
+  const errEl = $('#authErr');
+
+  btn.disabled = true;
+  errEl.textContent = '';
+  try {
+    if (mode === 'signup') await signUp(email, password);
+    else await signIn(email, password);
+    $('#authPassword').value = '';
+    closeAuthModal();
+  } catch (err) {
+    errEl.textContent = err.message;
+  } finally {
+    btn.disabled = false;
+  }
+});
 
 document.addEventListener('click', e => {
   if (e.target.id === 'cardModal') {
     ui.modalKey = null;
     renderModal();
+    return;
+  }
+  if (e.target.id === 'authModal') {
+    closeAuthModal();
     return;
   }
 
@@ -49,7 +83,13 @@ document.addEventListener('click', e => {
   const a = t.dataset.act;
   const s = cur();
 
-  if (a === 'tab') {
+  if (a === 'openAuth') {
+    openAuthModal(t.dataset.mode || 'signin');
+  } else if (a === 'closeAuth') {
+    closeAuthModal();
+  } else if (a === 'signOut') {
+    signOut();
+  } else if (a === 'tab') {
     S.tab = t.dataset.tab;
     render();
   } else if (a === 'chartMode') {
@@ -108,10 +148,6 @@ document.addEventListener('click', e => {
     S.active = t.dataset.id;
     S.tab = 'drafts';
     render();
-  } else if (a === 'cfg') {
-    saveConfig();
-  } else if (a === 'link') {
-    copySetupLink();
   } else if (a === 'export') {
     exportBackup();
   } else if (a === 'del') {
@@ -128,9 +164,12 @@ document.addEventListener('click', e => {
 });
 
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && ui.modalKey) {
-    ui.modalKey = null;
-    renderModal();
+  if (e.key === 'Escape') {
+    if (ui.modalKey) {
+      ui.modalKey = null;
+      renderModal();
+    }
+    closeAuthModal();
   }
 });
 
@@ -171,6 +210,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 $('#setcode').value = S.lastSet || '';
+renderAuthBar();
 fillCfg();
 render();
 loadRates(render);
