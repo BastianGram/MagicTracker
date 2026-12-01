@@ -3,6 +3,7 @@ import { addCards, refreshSessions, backfillMissingImages, loadRates } from './s
 import { fillCfg, pull, push, exportBackup, importBackup, onSyncRender } from './sync.js';
 import { renderDraftsView, renderOverview, renderCardsView, renderModal } from './views.js';
 import { signIn, signUp, signInWithGoogle, signOut, onAuthChange, renderAuthBar, openAuthModal, closeAuthModal } from './auth.js';
+import { $, S, ui, cur, save, onSavePush, switchUserState } from './state.js';
 
 export function render() {
   $('#cur').value = S.cur;
@@ -36,8 +37,14 @@ export function render() {
 onSavePush(push);
 onSyncRender(render);
 onAuthChange(auth => {
+  const hadGuestDrafts = !auth ? false : S.sessions.length > 0;
+  const shouldImport = hadGuestDrafts && confirm(
+    `You have ${S.sessions.length} draft(s) saved locally while signed out. Add them to ${auth.email}?`
+  );
+  switchUserState(auth?.uid || null, shouldImport);
   renderAuthBar();
   fillCfg();
+  render();
   if (auth) pull();
 });
 document.addEventListener('dvt:rerender', render);
