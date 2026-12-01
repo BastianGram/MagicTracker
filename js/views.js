@@ -21,6 +21,56 @@ function recordClass(s) {
   return '';
 }
 
+export function renderLandingHero(isSignedIn) {
+  let hero = $('#landingHero');
+  if (!hero) {
+    hero = document.createElement('section');
+    hero.id = 'landingHero';
+    hero.className = 'card';
+    hero.style.cssText = 'text-align:center;padding:44px 24px;margin:24px 0';
+    const host = document.querySelector('main') || document.body;
+    const header = host.querySelector('header');
+    if (header) header.insertAdjacentElement('afterend', hero);
+    else host.prepend(hero);
+  }
+
+  const showLanding = !isSignedIn && S.sessions.length === 0 && !ui.guestDismissed;
+  const nav = document.querySelector('header .tabs');
+  const rateNote = $('#rate');
+
+  if (!showLanding) {
+    hero.style.display = 'none';
+    if (nav) nav.style.display = '';
+    if (rateNote) rateNote.style.display = '';
+    return false;
+  }
+
+  hero.style.display = '';
+  if (nav) nav.style.display = 'none';
+  if (rateNote) rateNote.style.display = 'none';
+  $('#view-drafts').style.display = 'none';
+  $('#view-overview').style.display = 'none';
+  $('#view-cards').style.display = 'none';
+
+  hero.innerHTML = `
+    <h2 style="font-size:24px;margin-bottom:10px">Track Your MTG Draft Value &amp; Win Rate</h2>
+    <p style="color:var(--mut);max-width:520px;margin:0 auto 24px">
+      Log your draft picks, compare live Scryfall card prices against entry fees, and track your match win rate across every event.
+    </p>
+    <div class="stats" style="justify-content:center;margin-bottom:26px">
+      <span>Card Value<b>Live Scryfall Prices</b></span>
+      <span>Performance<b>Match Win Rate &amp; ROI</b></span>
+      <span>Cloud Sync<b>Saved to Your Account</b></span>
+    </div>
+    <div class="row-flex" style="justify-content:center;gap:10px;flex-wrap:wrap">
+      <button type="button" class="primary" data-act="googleSignIn">Continue with Google</button>
+      <button type="button" data-act="openAuth" data-mode="signin">Sign in / Create account</button>
+      <button type="button" data-act="tryGuest">Try without signing in</button>
+    </div>
+  `;
+  return true;
+}
+
 export function buildAllCards(groupIdentical = true) {
   const map = new Map();
   S.sessions.forEach(s => {
@@ -247,12 +297,10 @@ export function renderDraftsView() {
 
 export function renderOverview() {
   document.querySelectorAll('[data-act="chartMode"]').forEach(b => b.classList.toggle('active', b.dataset.mode === S.chartMode));
-  document.querySelectorAll('[data-act="topSort"]').forEach(b => b.classList.toggle('active', b.dataset.sort === S.topSort));
 
   const viewMode = S.overviewView || 'value';
   const summaryEl = $('#overviewSummary');
 
-  // Inject single toggle button directly above #overviewSummary
   let modeBar = $('#overviewModeBar');
   if (!modeBar && summaryEl?.parentElement) {
     modeBar = document.createElement('div');
@@ -269,14 +317,8 @@ export function renderOverview() {
   }
   const toggleBtn = $('#overviewToggleBtn');
   if (toggleBtn) {
-    toggleBtn.textContent = viewMode === 'value'
-      ? 'Performance'
-      : 'Value';
+    toggleBtn.textContent = viewMode === 'value' ? 'Performance' : 'Value';
   }
-
-  // Toggle visibility of Value-only vs Performance-only sections
-  const topCardsCard = $('#topCards')?.closest('.card');
-  if (topCardsCard) topCardsCard.style.display = viewMode === 'value' ? '' : 'none';
 
   let wrCard = $('#winrateOverview');
   if (!wrCard && $('#chartWrap')?.parentElement) {
@@ -293,7 +335,6 @@ export function renderOverview() {
     $('#chartWrap').innerHTML = `<div class="empty">Add some drafts to see your stats over time.</div>`;
     $('#bestEvents').innerHTML = `<div class="empty">No events yet.</div>`;
     $('#worstEvents').innerHTML = `<div class="empty">No events yet.</div>`;
-    $('#topCards').innerHTML = `<div class="empty">No cards yet.</div>`;
     if (wrCard) wrCard.innerHTML = '';
     return;
   }
@@ -362,16 +403,11 @@ export function renderOverview() {
     };
   });
 
-  // =========================================================================
-  // PERFORMANCE (WIN RATE) OVERVIEW
-  // =========================================================================
   if (viewMode === 'performance') {
     const playedEvents = rankedEvents.filter(e => e.matches > 0);
     const winningDrafts = playedEvents.filter(e => e.wins > e.losses).length;
     const trophies = playedEvents.filter(e => e.losses === 0 && e.wins >= 3).length;
-    const avgWins = playedEvents.length > 0
-      ? (totW / playedEvents.length).toFixed(1)
-      : '–';
+    const avgWins = playedEvents.length > 0 ? (totW / playedEvents.length).toFixed(1) : '–';
 
     summaryEl.innerHTML = `
       <span>Overall Record<b class="${winRateCls}">${overallRecStr}</b></span>
@@ -512,9 +548,6 @@ export function renderOverview() {
     return;
   }
 
-  // =========================================================================
-  // VALUE (MONEY) OVERVIEW
-  // =========================================================================
   const netTotal = cumVal - cumPaid;
   const roi = cumPaid > 0 ? ((cumVal / cumPaid) * 100).toFixed(0) + '%' : '–';
 
@@ -615,27 +648,6 @@ export function renderOverview() {
 
   $('#bestEvents').innerHTML = eventTable(best);
   $('#worstEvents').innerHTML = eventTable(worst);
-
-  const allCards = buildAllCards(true).filter(c => c.unitPrice != null);
-  allCards.sort((a, b) => S.topSort === 'total'
-    ? (b.totalPrice - a.totalPrice) || (b.unitPrice - a.unitPrice)
-    : (b.unitPrice - a.unitPrice) || (b.totalPrice - a.totalPrice));
-  const topList = allCards.slice(0, 15);
-
-  $('#topCards').innerHTML = topList.length
-    ? `<div class="wrap"><table>
-        <tr><th>Card</th><th>Qty</th><th>Each</th><th>Total</th></tr>
-        ${topList.map((c, idx) => {
-          const draftNames = c.drafts.map(x => x.name).join(', ');
-          return `<tr>
-            <td><span class="rank-num">${idx + 1}.</span>${esc(c.name)} <small>${esc(c.set)}${c.num ? ' #' + esc(c.num) : ''}</small>${c.foil ? '<span class="badge">Foil</span>' : ''}<br><small style="padding-left:22px">${esc(draftNames)}</small></td>
-            <td>${c.qty}</td>
-            <td><b>${money(c.unitPrice)}</b></td>
-            <td>${money(c.totalPrice)}</td>
-          </tr>`;
-        }).join('')}
-      </table></div>`
-    : `<div class="empty">No priced cards yet.</div>`;
 }
 
 export function renderCardsView(renderFn) {

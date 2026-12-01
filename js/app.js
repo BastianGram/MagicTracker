@@ -1,11 +1,19 @@
 import { $, S, ui, cur, save, onSavePush, switchUserState } from './state.js';
 import { addCards, refreshSessions, backfillMissingImages, loadRates } from './scryfall.js';
 import { fillCfg, pull, push, exportBackup, importBackup, onSyncRender } from './sync.js';
-import { renderDraftsView, renderOverview, renderCardsView, renderModal } from './views.js';
+import { renderDraftsView, renderOverview, renderCardsView, renderModal, renderLandingHero } from './views.js';
 import { signIn, signUp, signInWithGoogle, signOut, onAuthChange, renderAuthBar, openAuthModal, closeAuthModal } from './auth.js';
+
+let isSignedIn = !!JSON.parse(localStorage.getItem('dvt-auth') || 'null')?.uid;
 
 export function render() {
   $('#cur').value = S.cur;
+
+  if (renderLandingHero(isSignedIn)) {
+    renderModal();
+    save();
+    return;
+  }
 
   const totalCardCount = S.sessions.reduce((t, s) => t + s.cards.reduce((ct, c) => ct + c.qty, 0), 0);
   $('#cardsTabBadge').textContent = totalCardCount;
@@ -35,6 +43,7 @@ export function render() {
 onSavePush(push);
 onSyncRender(render);
 onAuthChange(auth => {
+  isSignedIn = !!auth;
   switchUserState(auth?.uid || null);
   renderAuthBar();
   fillCfg();
@@ -81,16 +90,6 @@ document.addEventListener('click', async e => {
   const t = e.target.closest('[data-act]');
   if (!t || t.tagName === 'INPUT' || t.tagName === 'SELECT') return;
 
-  const act = t.dataset.act;
-  if (act === 'name') { s.name = t.value; save(); render(); }
-  if (act === 'date') { s.date = t.value; save(); render(); }
-  if (act === 'paid') { s.paidDkk = Math.max(0, parseFloat(t.value) || 0); save(); render(); }
-  if (act === 'wins' || act === 'losses' || act === 'draws') {
-    s[act] = Math.max(0, parseInt(t.value, 10) || 0);
-    save();
-    render();
-  }
-
   const a = t.dataset.act;
   const s = cur();
 
@@ -112,14 +111,15 @@ document.addEventListener('click', async e => {
     }
   } else if (a === 'signOut') {
     signOut();
+  } else if (a === 'tryGuest') {
+    ui.guestDismissed = true;
+    S.tab = 'overview';
+    render();
   } else if (a === 'tab') {
     S.tab = t.dataset.tab;
     render();
   } else if (a === 'chartMode') {
     S.chartMode = t.dataset.mode;
-    render();
-  } else if (a === 'topSort') {
-    S.topSort = t.dataset.sort;
     render();
   } else if (a === 'openDraftFromOverview') {
     S.active = t.dataset.id;
@@ -132,9 +132,13 @@ document.addEventListener('click', async e => {
       name: 'Draft ' + (S.sessions.length + 1),
       date: new Date().toISOString().slice(0, 10),
       paidDkk: 0,
+      wins: 0,
+      losses: 0,
+      draws: 0,
       cards: []
     });
     S.active = id;
+    S.tab = 'drafts';
     render();
   } else if (a === 'open') {
     S.active = t.dataset.id;

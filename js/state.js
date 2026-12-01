@@ -24,9 +24,8 @@ function readStateFor(uid) {
 
   const next = raw || { cur: 'dkk', sessions: [], active: null };
   next.rates = next.rates || { ...DEFAULT_RATES };
-  next.tab = next.tab || 'drafts';
+  next.tab = 'overview';
   next.chartMode = next.chartMode || 'cumulative';
-  next.topSort = next.topSort || 'unit';
   next.del = next.del || {};
   next.sessions = next.sessions || [];
   next.overviewView = next.overviewView || 'value';
@@ -63,6 +62,7 @@ export function switchUserState(uid) {
   ui.flipped.clear();
   ui.modalKey = null;
   ui.autoBackfillTried = false;
+  ui.guestDismissed = false;
   save(true);
 }
 
@@ -74,7 +74,8 @@ export const ui = {
   flipped: new Set(),
   modalKey: null,
   modalFace: 0,
-  autoBackfillTried: false
+  autoBackfillTried: false,
+  guestDismissed: false
 };
 
 export const esc = s => String(s).replace(/[&<>"]/g, c => ({
