@@ -1,9 +1,8 @@
-import { $, S, ui, cur, save, onSavePush } from './state.js';
+import { $, S, ui, cur, save, onSavePush, switchUserState } from './state.js';
 import { addCards, refreshSessions, backfillMissingImages, loadRates } from './scryfall.js';
 import { fillCfg, pull, push, exportBackup, importBackup, onSyncRender } from './sync.js';
 import { renderDraftsView, renderOverview, renderCardsView, renderModal } from './views.js';
 import { signIn, signUp, signInWithGoogle, signOut, onAuthChange, renderAuthBar, openAuthModal, closeAuthModal } from './auth.js';
-import { $, S, ui, cur, save, onSavePush, switchUserState } from './state.js';
 
 export function render() {
   $('#cur').value = S.cur;

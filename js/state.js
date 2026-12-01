@@ -1,43 +1,85 @@
 export const $ = s => document.querySelector(s);
 
-let S = null;
-try {
-  S = JSON.parse(localStorage.getItem('dvt') || 'null');
-} catch (e) {}
+const DEFAULT_RATES = { dkk: 1, eur: 0.134, usd: 0.155 };
+let currentOwner = 'guest';
 
-S = S || { cur: 'dkk', sessions: [], active: null };
-S.rates = S.rates || { dkk: 1, eur: 0.134, usd: 0.155 };
-S.tab = S.tab || 'drafts';
-S.chartMode = S.chartMode || 'cumulative';
-S.topSort = S.topSort || 'unit';
-
-// Migrate legacy drafts that stored paid amount in display currency
-S.sessions.forEach(s => {
-  if (s.paidDkk === undefined) {
-    s.paidDkk = (s.paid || 0) / (S.rates[S.cur] || 1);
-    delete s.paid;
-  }
-});
-S.del = S.del || {};
-
-export let C = {};
-if (location.hash.startsWith('#setup=')) {
-  try {
-    C = JSON.parse(atob(location.hash.slice(7)));
-    localStorage.setItem('dvt-cfg', JSON.stringify(C));
-  } catch (e) {}
-  history.replaceState(null, '', location.pathname + location.search);
-} else {
-  try {
-    C = JSON.parse(localStorage.getItem('dvt-cfg') || '{}');
-  } catch (e) {}
+function storageKey(uid) {
+  return uid ? `dvt-user-${uid}` : 'dvt-guest';
 }
 
-export function setConfig(cfg) {
-  C = cfg;
+function readStateFor(uid) {
+  let raw = null;
   try {
-    localStorage.setItem('dvt-cfg', JSON.stringify(C));
+    // Migrate legacy 'dvt' key once into guest storage if present
+    const legacy = localStorage.getItem('dvt');
+    if (legacy && !localStorage.getItem(storageKey(uid))) {
+      raw = JSON.parse(legacy);
+      localStorage.removeItem('dvt');
+    } else {
+      raw = JSON.parse(localStorage.getItem(storageKey(uid)) || 'null');
+    }
   } catch (e) {}
+
+  const next = raw || { cur: 'dkk', sessions: [], active: null };
+  next.rates = next.rates || { ...DEFAULT_RATES };
+  next.tab = next.tab || 'drafts';
+  next.chartMode = next.chartMode || 'cumulative';
+  next.topSort = next.topSort || 'unit';
+  next.del = next.del || {};
+  next.sessions = next.sessions || [];
+
+  next.sessions.forEach(s => {
+    if (s.paidDkk === undefined) {
+      s.paidDkk = (s.paid || 0) / (next.rates[next.cur] || 1);
+      delete s.paid;
+    }
+  });
+  return next;
+}
+
+// Determine initial owner from saved auth session
+let initialUid = null;
+try {
+  const savedAuth = JSON.parse(localStorage.getItem('dvt-auth') || 'null');
+  initialUid = savedAuth?.uid || null;
+} catch (e) {}
+currentOwner = initialUid || 'guest';
+
+export const S = readStateFor(initialUid);
+
+export function switchUserState(uid, importGuestDrafts = false) {
+  const prevOwner = currentOwner;
+  const guestSessions = importGuestDrafts && prevOwner === 'guest' ? [...S.sessions] : [];
+  const guestDel = importGuestDrafts && prevOwner === 'guest' ? { ...S.del } : {};
+
+  if (importGuestDrafts && prevOwner === 'guest' && guestSessions.length) {
+    try {
+      localStorage.removeItem(storageKey(null));
+    } catch (e) {}
+  }
+
+  currentOwner = uid || 'guest';
+  const loaded = readStateFor(uid);
+
+  // Replace S properties in-place so all modules keep the same reference
+  Object.keys(S).forEach(k => delete S[k]);
+  Object.assign(S, loaded);
+
+  if (guestSessions.length) {
+    const byId = {};
+    [...S.sessions, ...guestSessions].forEach(s => {
+      if (!byId[s.id] || (s.u || 0) > (byId[s.id].u || 0)) byId[s.id] = s;
+    });
+    S.del = { ...S.del, ...guestDel };
+    S.sessions = Object.values(byId)
+      .filter(s => !(S.del[s.id] > (s.u || 0)))
+      .sort((a, b) => b.id.localeCompare(a.id));
+  }
+
+  ui.flipped.clear();
+  ui.modalKey = null;
+  ui.autoBackfillTried = false;
+  save(true); // Save locally without pushing before initial pull()
 }
 
 export const ui = {
@@ -50,8 +92,6 @@ export const ui = {
   modalFace: 0,
   autoBackfillTried: false
 };
-
-export { S };
 
 export const esc = s => String(s).replace(/[&<>"]/g, c => ({
   '&': '&amp;',
@@ -108,10 +148,11 @@ export const stamp = () => S.sessions.forEach(s => {
 let pushCallback = () => {};
 export const onSavePush = fn => { pushCallback = fn; };
 
-export const save = () => {
+export const save = (skipPush = false) => {
   stamp();
   try {
-    localStorage.setItem('dvt', JSON.stringify(S));
+    const key = currentOwner === 'guest' ? storageKey(null) : storageKey(currentOwner);
+    localStorage.setItem(key, JSON.stringify(S));
   } catch (e) {}
-  pushCallback();
+  if (!skipPush) pushCallback();
 };
