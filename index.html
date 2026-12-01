@@ -65,9 +65,12 @@
   <section class="card">
     <div class="section-head">
       <h2>Money Spent vs. Card Value Over Time</h2>
-      <div class="seg" role="group" aria-label="Chart mode">
-        <button class="seg-btn active" data-act="chartMode" data-mode="cumulative">Cumulative</button>
-        <button class="seg-btn" data-act="chartMode" data-mode="perDraft">Per Draft</button>
+      <div class="row-flex">
+        <div class="seg" role="group" aria-label="Chart mode">
+          <button class="seg-btn active" data-act="chartMode" data-mode="cumulative">Cumulative</button>
+          <button class="seg-btn" data-act="chartMode" data-mode="perDraft">Per Draft</button>
+        </div>
+        <button type="button" class="primary" data-act="new">New draft</button>
       </div>
     </div>
     <div id="overviewSummary" class="stats" style="margin-bottom:14px"></div>
