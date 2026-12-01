@@ -1,10 +1,15 @@
 import { $ } from './state.js';
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js';
+import { getAuth as getFbAuth, GoogleAuthProvider, signInWithPopup } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-auth.js';
 
-// Replace with your Firebase project's values from Project Settings -> General
 export const FIREBASE_CONFIG = {
   projectId: 'draft-tracker-564da',
-  apiKey: 'AIzaSyDpf1gvv_aXosr6vDFWgnj62mD5W1Pe-Ms'
+  apiKey: 'AIzaSyDpf1gvv_aXosr6vDFWgnj62mD5W1Pe-Ms',
+  authDomain: 'draft-tracker-564da.firebaseapp.com'
 };
+
+const fbApp = initializeApp(FIREBASE_CONFIG);
+const fbAuth = getFbAuth(fbApp);
 
 const AUTH_STORAGE_KEY = 'dvt-auth';
 let auth = null;
@@ -32,7 +37,10 @@ const AUTH_ERRORS = {
   INVALID_LOGIN_CREDENTIALS: 'Invalid email or password.',
   WEAK_PASSWORD: 'Password must be at least 6 characters.',
   INVALID_EMAIL: 'Please enter a valid email address.',
-  TOO_MANY_ATTEMPTS_TRY_LATER: 'Too many attempts. Please try again later.'
+  TOO_MANY_ATTEMPTS_TRY_LATER: 'Too many attempts. Please try again later.',
+  'auth/popup-closed-by-user': 'Google sign-in window was closed before finishing.',
+  'auth/popup-blocked': 'Popup was blocked by your browser. Please allow popups for this site.',
+  'auth/unauthorized-domain': 'This domain is not authorized in Firebase Authentication settings.'
 };
 
 function friendlyError(code) {
@@ -81,6 +89,24 @@ export async function signIn(email, password) {
     expiresAt: Date.now() + (parseInt(d.expiresIn, 10) - 60) * 1000
   });
   return auth;
+}
+
+export async function signInWithGoogle() {
+  try {
+    const provider = new GoogleAuthProvider();
+    const res = await signInWithPopup(fbAuth, provider);
+    const tokenRes = await res.user.getIdTokenResult();
+    saveAuth({
+      uid: res.user.uid,
+      email: res.user.email,
+      idToken: tokenRes.token,
+      refreshToken: res.user.refreshToken,
+      expiresAt: Date.parse(tokenRes.expirationTime) - 60 * 1000
+    });
+    return auth;
+  } catch (err) {
+    throw new Error(friendlyError(err.code || err.message));
+  }
 }
 
 export function signOut() {

@@ -2,7 +2,7 @@ import { $, S, ui, cur, save, onSavePush } from './state.js';
 import { addCards, refreshSessions, backfillMissingImages, loadRates } from './scryfall.js';
 import { fillCfg, pull, push, exportBackup, importBackup, onSyncRender } from './sync.js';
 import { renderDraftsView, renderOverview, renderCardsView, renderModal } from './views.js';
-import { signIn, signUp, signOut, onAuthChange, renderAuthBar, openAuthModal, closeAuthModal } from './auth.js';
+import { signIn, signUp, signInWithGoogle, signOut, onAuthChange, renderAuthBar, openAuthModal, closeAuthModal } from './auth.js';
 
 export function render() {
   $('#cur').value = S.cur;
@@ -66,7 +66,7 @@ document.addEventListener('submit', async e => {
   }
 });
 
-document.addEventListener('click', e => {
+document.addEventListener('click', async e => {
   if (e.target.id === 'cardModal') {
     ui.modalKey = null;
     renderModal();
@@ -87,6 +87,18 @@ document.addEventListener('click', e => {
     openAuthModal(t.dataset.mode || 'signin');
   } else if (a === 'closeAuth') {
     closeAuthModal();
+  } else if (a === 'googleSignIn') {
+    const errEl = $('#authErr');
+    t.disabled = true;
+    errEl.textContent = '';
+    try {
+      await signInWithGoogle();
+      closeAuthModal();
+    } catch (err) {
+      errEl.textContent = err.message;
+    } finally {
+      t.disabled = false;
+    }
   } else if (a === 'signOut') {
     signOut();
   } else if (a === 'tab') {

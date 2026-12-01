@@ -732,3 +732,37 @@ input[type=number] { width: 80px; }
   padding: 12px 14px 14px;
   border-top: 1px solid var(--bd);
 }
+
+.google-btn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 9px 12px;
+  font-weight: 600;
+  background: var(--card);
+  border: 1px solid var(--bd);
+}
+
+.google-btn:hover {
+  border-color: var(--acc);
+  background: var(--bg);
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0;
+  color: var(--mut);
+  font-size: 12px;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--bd);
+}
