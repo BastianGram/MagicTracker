@@ -175,3 +175,30 @@ export const save = (skipPush = false) => {
   } catch (e) {}
   if (!skipPush) pushCallback();
 };
+
+export function getGemBundlePriceInCur() {
+  const rate = Math.max(1, Number(ui.arenaGemsPerDollar) || 200);
+  const usdPrice = 20000 / rate; // e.g., 20000 / 200 = $100
+  const curCode = (S.cur || "dkk").toLowerCase();
+
+  if (curCode === "usd") return Math.round(usdPrice * 100) / 100;
+  // S.rates is DKK-based: { dkk: 1, eur: ~0.134, usd: ~0.155 }
+  const usdPerDkk = S.rates?.usd || DEFAULT_RATES.usd;
+  const targetPerDkk = S.rates?.[curCode] || DEFAULT_RATES[curCode] || 1;
+  const priceInCur = (usdPrice / usdPerDkk) * targetPerDkk;
+  return Math.round(priceInCur * 100) / 100;
+}
+
+export function setGemsPerDollarFromBundle(bundlePriceInCur) {
+  const price = Math.max(0.01, Number(bundlePriceInCur) || 0);
+  const curCode = (S.cur || "dkk").toLowerCase();
+
+  let usdPrice = price;
+  if (curCode !== "usd") {
+    const usdPerDkk = S.rates?.usd || DEFAULT_RATES.usd;
+    const sourcePerDkk = S.rates?.[curCode] || DEFAULT_RATES[curCode] || 1;
+    usdPrice = (price / sourcePerDkk) * usdPerDkk;
+  }
+
+  ui.arenaGemsPerDollar = Math.round((20000 / usdPrice) * 100) / 100;
+}

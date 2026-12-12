@@ -12,6 +12,7 @@ import {
   val,
   cardImgUrl,
   save,
+  getGemBundlePriceInCur,
 } from "./state.js";
 import { backfillMissingImages } from "./scryfall.js";
 
@@ -25,6 +26,90 @@ function formatRecord(s, includePct = false) {
   if (!includePct) return base;
   const pct = Math.round((w / total) * 100);
   return `${base} (${pct}%)`;
+}
+
+function buildArenaEvChartSvg(evKey, currentWr, isDirect) {
+  const pts = [];
+  for (let wr = 30; wr <= 80; wr += 2) {
+    const r = calcArenaEv(evKey, wr);
+    pts.push({ wr, net: r.expNetGems });
+  }
+  const curRes = calcArenaEv(evKey, currentWr);
+
+  const W = 760,
+    H = 220,
+    padL = 68,
+    padR = 20,
+    padT = 18,
+    padB = 34;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+
+  const allVals = [...pts.map((p) => p.net), curRes.expNetGems, 0];
+  let minY = Math.min(...allVals);
+  let maxY = Math.max(...allVals);
+  const span = Math.max(200, maxY - minY);
+  minY -= span * 0.1;
+  maxY += span * 0.1;
+
+  const xAt = (wr) => padL + ((wr - 30) / 50) * plotW;
+  const yAt = (v) => padT + plotH - ((v - minY) / (maxY - minY)) * plotH;
+
+  const zeroY = yAt(0);
+  const gridLines = [0, 0.25, 0.5, 0.75, 1]
+    .map((t) => {
+      const yVal = minY + (maxY - minY) * t;
+      const y = yAt(yVal);
+      return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="var(--bd)" stroke-dasharray="3,3"/>
+      <text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="var(--mut)" font-size="11">${Math.round(yVal).toLocaleString()}g</text>`;
+    })
+    .join("");
+
+  const zeroLine = `<line x1="${padL}" y1="${zeroY.toFixed(1)}" x2="${W - padR}" y2="${zeroY.toFixed(1)}" stroke="var(--mut)" stroke-width="1.25" opacity="0.7"/>`;
+
+  const xLabels = [30, 40, 50, 60, 70, 80]
+    .map(
+      (wr) =>
+        `<text x="${xAt(wr).toFixed(1)}" y="${H - 10}" text-anchor="middle" fill="var(--mut)" font-size="11">${wr}%</text>`,
+    )
+    .join("");
+
+  const lineCoords = pts
+    .map((p) => `${xAt(p.wr).toFixed(1)},${yAt(p.net).toFixed(1)}`)
+    .join(" ");
+
+  const curX = xAt(Math.max(30, Math.min(80, currentWr))).toFixed(1);
+  const curY = yAt(curRes.expNetGems).toFixed(1);
+
+  const hoverCols = pts
+    .map((p, i) => {
+      const cx = xAt(p.wr).toFixed(1);
+      const cy = yAt(p.net).toFixed(1);
+      return `<g class="arena-ev-pt" data-wr="${p.wr}" data-net="${p.net}">
+        <circle cx="${cx}" cy="${cy}" r="3" fill="var(--acc)" opacity="0.45"/>
+        <rect x="${(xAt(p.wr) - plotW / pts.length / 2).toFixed(1)}" y="${padT}" width="${(plotW / pts.length).toFixed(1)}" height="${plotH}" fill="transparent"/>
+      </g>`;
+    })
+    .join("");
+
+  return `
+    <div id="arenaEvChartWrap" class="chart-wrap" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--bd)">
+      <div id="arenaEvTip" class="chart-tip"></div>
+      <svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Expected net value by game win rate">
+        ${gridLines}
+        ${zeroLine}
+        <polyline fill="none" stroke="var(--acc)" stroke-width="2.5" points="${lineCoords}"/>
+        <line x1="${curX}" y1="${padT}" x2="${curX}" y2="${padT + plotH}" stroke="var(--acc)" stroke-dasharray="3,3" opacity="0.65"/>
+        ${hoverCols}
+        <circle cx="${curX}" cy="${curY}" r="5.5" fill="var(--acc)" stroke="var(--bg, #fff)" stroke-width="1.5"/>
+        ${xLabels}
+      </svg>
+      <div class="chart-legend">
+        <span><i class="legend-dot" style="background:var(--acc)"></i>Expected Net EV (${currentWr}% WR: ${signedGems(curRes.expNetGems)}${isDirect ? ` / ${gemsToUsdStr(curRes.expNetGems, true)}` : ""})</span>
+        <span><i class="legend-dot" style="background:var(--mut)"></i>0g Break-Even Line</span>
+      </div>
+    </div>
+  `;
 }
 
 function recordClass(s) {
@@ -84,6 +169,56 @@ export function renderLandingHero(isSignedIn) {
     </div>
   `;
   return true;
+}
+
+export function renderSettingsView() {
+  const host = $("#view-settings");
+  if (!host) return;
+
+  const curCode = (S.cur || "dkk").toUpperCase();
+  const bundlePrice = getGemBundlePriceInCur();
+
+  host.innerHTML = `
+    <section class="card">
+      <h2>Settings</h2>
+
+      <div class="row-flex" style="margin:14px 0;flex-wrap:wrap;gap:14px;align-items:end">
+        <label style="max-width:200px">
+          Display Currency
+          <select id="cur" data-act="cur">
+            <option value="dkk" ${S.cur === "dkk" ? "selected" : ""}>DKK (kr)</option>
+            <option value="eur" ${S.cur === "eur" ? "selected" : ""}>EUR (€)</option>
+            <option value="usd" ${S.cur === "usd" ? "selected" : ""}>USD ($)</option>
+          </select>
+        </label>
+
+        <label style="max-width:190px">
+          Price for 20,000 Gems (${curCode})
+          <input type="number" min="1" max="100000" step="1" value="${bundlePrice}" data-act="arenaGemBundlePrice">
+        </label>
+
+        <label style="max-width:170px">
+          Default Pack Value (gems)
+          <input type="number" min="0" max="10000" step="10" value="${ui.arenaPackVal}" data-act="arenaPackVal">
+        </label>
+      </div>
+      <small id="gemRatePreview" style="color:var(--mut)">
+        Equals <b>${Math.round(ui.arenaGemsPerDollar)} gems</b> per $1 USD
+      </small>
+    </section>
+
+    <section class="card">
+      <h2>Data &amp; Backups</h2>
+      <div class="row-flex" style="margin-top:12px;flex-wrap:wrap;gap:10px">
+        <button type="button" data-act="export">Export Backup (JSON)</button>
+        <label class="btn" style="cursor:pointer">
+          Import Backup
+          <input type="file" accept=".json,application/json" data-act="import" style="display:none">
+        </label>
+        <button type="button" id="cacheImgsBtn" data-act="cacheImgs">Cache Missing Card Images</button>
+      </div>
+    </section>
+  `;
 }
 
 export function buildAllCards(groupIdentical = true) {
@@ -670,12 +805,15 @@ export function renderOverview() {
     padB = 34;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
-  const maxY = Math.max(10, ...points.flatMap((p) => [p.paid, p.val])) * 1.12;
+  const safeNum = (n) => (Number.isFinite(Number(n)) ? Number(n) : 0);
+  const maxY =
+    Math.max(10, ...points.flatMap((p) => [safeNum(p.paid), safeNum(p.val)])) *
+    1.12;
   const xAt = (i) =>
     points.length === 1
       ? padL + plotW / 2
       : padL + (i / (points.length - 1)) * plotW;
-  const yAt = (v) => padT + plotH - (v / maxY) * plotH;
+  const yAt = (v) => padT + plotH - (safeNum(v) / maxY) * plotH;
 
   const gridLines = [0, 0.25, 0.5, 0.75, 1]
     .map((t) => {
@@ -1196,6 +1334,12 @@ function gemsToUsdStr(gems, signedMode = false) {
   return `${prefix}$${Math.abs(usd).toFixed(2)}`;
 }
 
+function gemsToUserPriceStr(gems) {
+  const bundlePrice = getGemBundlePriceInCur();
+  const userCost = (gems / 20000) * bundlePrice;
+  return money(userCost);
+}
+
 export function renderArenaEvView(resultsOnly = false) {
   const host = $("#view-arena");
   if (!host) return;
@@ -1272,17 +1416,9 @@ export function renderArenaEvView(resultsOnly = false) {
       </div>
 
       <div class="stats" style="margin-top:12px">
-        <span>Entry Cost<b>${Math.round(entryGems).toLocaleString()} gems${ev.isDirect ? ` (${gemsToUsdStr(entryGems)})` : ""}</b></span>
+        <span>Entry Cost<b>${Math.round(entryGems).toLocaleString()} gems (${gemsToUserPriceStr(entryGems)})</b></span>
         <span>Expected Total Return<b>${Math.round(expTotalGems).toLocaleString()} gems${ev.isDirect ? ` (${gemsToUsdStr(expTotalGems)})` : ""}</b></span>
         <span>Avg Gems Won<b class="${cls(expNetGemsOnly)}">${Math.round(expGems).toLocaleString()} (${signedGems(expNetGemsOnly)})</b></span>
-        <span>Avg Reward Packs<b>${expPacks.toFixed(2)}</b></span>
-        ${
-          ev.isDirect
-            ? `<span>Avg Boxes / Run<b>${expBoxes.toFixed(3)} (${(expBoxes * 100).toFixed(1)}%)</b></span>`
-            : ""
-        }
-        <span>Break-Even Win Rate<b>${breakEvenTotal !== null ? breakEvenTotal.toFixed(1) + "%" : ">80%"}</b></span>
-        <span>"Go Infinite" (Gems Only)<b>${breakEvenInfinite !== null ? breakEvenInfinite.toFixed(1) + "%" : ">80%"}</b></span>
       </div>
       ${
         ev.type === "bo3_3"
@@ -1291,9 +1427,10 @@ export function renderArenaEvView(resultsOnly = false) {
       }
       ${
         ev.isDirect
-          ? `<small style="display:block;margin-top:10px;color:var(--mut)">Box price of <b>$${Number(ui.arenaDirectBoxUsd).toFixed(2)}</b> = <b>${Math.round(Number(ui.arenaDirectBoxUsd) * (Number(ui.arenaGemsPerDollar) || 200)).toLocaleString()} gems</b> at ${ui.arenaGemsPerDollar} gems/$1 ($100 = 20,000 gems). Play Booster Direct awards boxes at 6 wins (1×) and 7 wins (2×); Collector Booster Direct awards 1× box at 7 wins (and gems/packs at 6 wins).</small>`
+          ? `<small style="display:block;margin-top:10px;color:var(--mut)">Box price of <b>$${Number(ui.arenaDirectBoxUsd).toFixed(2)}</b> = <b>${Math.round(Number(ui.arenaDirectBoxUsd) * (Number(ui.arenaGemsPerDollar) || 200)).toLocaleString()} gems</b> (at ${Math.round(ui.arenaGemsPerDollar)} gems/$1, configured in Settings). Play Booster Direct awards boxes at 6 wins (1×) and 7 wins (2×); Collector Booster Direct awards 1× box at 7 wins (and gems/packs at 6 wins).</small>`
           : ""
       }
+      ${buildArenaEvChartSvg(ui.arenaEvent, ui.arenaWinRate, ev.isDirect)}
     </section>
 
     <div class="grid-2">
@@ -1306,17 +1443,44 @@ export function renderArenaEvView(resultsOnly = false) {
       </section>
 
       <section class="card">
-        <h2>Format Comparison by Game Win Rate</h2>
-        <div class="wrap"><table>
-          <tr><th>Win Rate</th><th>Premier</th><th>Quick</th><th>Trad. (Bo3)</th><th>${esc(directHeaderLabel)}</th></tr>
-          ${compRows}
-        </table></div>
-        <small class="help-text" style="display:block;margin-top:10px">
-          Net expected return includes gem prizes, reward packs (${ui.arenaPackVal}g each), opened pool cards, Play-In Points, and physical booster boxes (${Math.round(Number(ui.arenaDirectBoxUsd) * (Number(ui.arenaGemsPerDollar) || 200)).toLocaleString()}g each), minus entry fee.
+        <h2>Run Benchmarks &amp; Non-Gem Rewards</h2>
+        <div class="stats" style="margin-top:12px">
+          <span>Break-Even Win Rate<b>${breakEvenTotal !== null ? breakEvenTotal.toFixed(1) + "%" : ">80%"}</b></span>
+          <span>"Go Infinite" (Gems Only)<b>${breakEvenInfinite !== null ? breakEvenInfinite.toFixed(1) + "%" : ">80%"}</b></span>
+          <span>Avg Reward Packs<b>${expPacks.toFixed(2)}</b></span>
+          ${
+            ev.isDirect
+              ? `<span>Avg Boxes / Run<b>${expBoxes.toFixed(3)} (${(expBoxes * 100).toFixed(1)}%)</b></span>`
+              : ""
+          }
+        </div>
+        <small class="help-text" style="display:block;margin-top:14px">
+          <b>Break-Even</b> includes gem prizes, reward packs (${ui.arenaPackVal}g each), opened pool cards${ev.type === "bo3_3" ? ", and Play-In Points" : ""}${ev.isDirect ? `, and booster boxes (${Math.round(Number(ui.arenaDirectBoxUsd) * (Number(ui.arenaGemsPerDollar) || 200)).toLocaleString()}g each)` : ""}. <b>"Go Infinite"</b> counts raw gem prizes only.
         </small>
       </section>
     </div>
   `;
+
+  const bindEvChartTip = () => {
+    const wrap = $("#arenaEvChartWrap");
+    const tip = $("#arenaEvTip");
+    if (!wrap || !tip) return;
+    wrap.querySelectorAll(".arena-ev-pt").forEach((el) => {
+      el.addEventListener("mouseenter", () => {
+        const wr = Number(el.dataset.wr);
+        const net = Number(el.dataset.net);
+        tip.innerHTML = `Win Rate: <b>${wr}%</b><br>Expected Net EV: <b class="${cls(net)}">${signedGems(net)}</b>${ev.isDirect ? ` <small>(${gemsToUsdStr(net, true)})</small>` : ""}`;
+        tip.style.display = "block";
+        const pct = (wr - 30) / 50;
+        tip.style.left = pct > 0.65 ? "auto" : Math.max(8, pct * 75) + "%";
+        tip.style.right = pct > 0.65 ? "8px" : "auto";
+        tip.style.top = "8px";
+      });
+    });
+    wrap.addEventListener("mouseleave", () => {
+      tip.style.display = "none";
+    });
+  };
 
   if (resultsOnly) {
     const resHost = $("#arenaResults");
@@ -1332,8 +1496,8 @@ export function renderArenaEvView(resultsOnly = false) {
         <label style="max-width:190px">
           Universe Type
           <select data-act="arenaDirectUniverse">
-            <option value="uw" ${ui.arenaDirectUniverse === "uw" ? "selected" : ""}>Universes Within (6,000g)</option>
-            <option value="ub" ${ui.arenaDirectUniverse === "ub" ? "selected" : ""}>Universes Beyond (8,000g)</option>
+            <option value="uw" ${ui.arenaDirectUniverse === "uw" ? "selected" : ""}>Universes Within</option>
+            <option value="ub" ${ui.arenaDirectUniverse === "ub" ? "selected" : ""}>Universes Beyond</option>
           </select>
         </label>
         <label style="max-width:185px">
@@ -1354,10 +1518,6 @@ export function renderArenaEvView(resultsOnly = false) {
           </label>
           <button type="button" id="fetchBoxPriceBtn" data-act="fetchArenaBoxPrice">Fetch Price</button>
         </div>
-        <label style="max-width:130px">
-          Gems / $1 USD
-          <input type="number" min="1" max="1000" step="10" value="${ui.arenaGemsPerDollar}" data-act="arenaGemsPerDollar">
-        </label>
       </div>
       <div id="arenaBoxStatus" style="margin:-10px 0 14px;font-size:13px;color:var(--mut)">${esc(ui.arenaDirectBoxSource || "")}</div>
     `

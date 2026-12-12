@@ -433,9 +433,9 @@ export async function fetchSealedBoxPrice(setName, boosterType = "play") {
       : `set:"${group.name}"`;
     const ubRes = await fetch(
       `https://api.scryfall.com/cards/search?q=${encodeURIComponent(
-        `${setFilter} is:ub -is:reprint`
+        `${setFilter} is:ub -is:reprint`,
       )}`,
-      { headers: { Accept: "application/json" } }
+      { headers: { Accept: "application/json" } },
     );
     isUb = ubRes.ok;
   } catch {

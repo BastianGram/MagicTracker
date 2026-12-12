@@ -1,4 +1,13 @@
-import { $, S, ui, cur, save, onSavePush, switchUserState } from "./state.js";
+import {
+  $,
+  S,
+  ui,
+  cur,
+  save,
+  onSavePush,
+  switchUserState,
+  setGemsPerDollarFromBundle,
+} from "./state.js";
 import {
   addCards,
   refreshSessions,
@@ -29,6 +38,7 @@ import {
   renderOverview,
   renderCardsView,
   renderArenaEvView,
+  renderSettingsView,
   renderModal,
   renderLandingHero,
 } from "./views.js";
@@ -56,7 +66,13 @@ function applyStateFromUrl() {
   if (!raw) return false;
 
   const [tab, sub] = raw.split("/").map(decodeURIComponent);
-  const validTabs = new Set(["overview", "drafts", "cards", "arena"]);
+  const validTabs = new Set([
+    "overview",
+    "drafts",
+    "cards",
+    "arena",
+    "settings",
+  ]);
   if (!validTabs.has(tab)) return false;
 
   ui.guestDismissed = true;
@@ -72,7 +88,7 @@ function applyStateFromUrl() {
 }
 
 export function render() {
-  $("#cur").value = S.cur;
+  if ($("#cur")) $("#cur").value = S.cur;
 
   if (renderLandingHero(isSignedIn)) {
     syncUrlFromState();
@@ -97,6 +113,7 @@ export function render() {
   $("#view-overview").style.display = S.tab === "overview" ? "" : "none";
   $("#view-cards").style.display = S.tab === "cards" ? "" : "none";
   $("#view-arena").style.display = S.tab === "arena" ? "" : "none";
+  $("#view-settings").style.display = S.tab === "settings" ? "" : "none";
 
   if (S.tab === "drafts") {
     renderDraftsView();
@@ -106,6 +123,8 @@ export function render() {
     renderCardsView(render);
   } else if (S.tab === "arena") {
     renderArenaEvView();
+  } else if (S.tab === "settings") {
+    renderSettingsView();
   }
 
   syncUrlFromState();
@@ -345,9 +364,6 @@ document.addEventListener("input", (e) => {
     ui.arenaDirectBoxUsd = Math.max(0, parseFloat(t.value) || 0);
     ui.arenaDirectBoxSource = "";
     renderArenaEvView(true);
-  } else if (a === "arenaGemsPerDollar") {
-    ui.arenaGemsPerDollar = Math.max(1, parseFloat(t.value) || 200);
-    renderArenaEvView(true);
   } else if (a === "arenaDirectSet") {
     ui.arenaDirectSet = t.value;
     const h2 = document.querySelector("#view-arena h2");
@@ -358,6 +374,11 @@ document.addEventListener("input", (e) => {
           : "Universes Within";
       const s = ui.arenaDirectSet.trim();
       h2.textContent = `Arena Direct — ${univ}${s ? ` (${s})` : ""}`;
+    }
+  } else if (a === "arenaGemBundlePrice") {
+    const val = parseFloat(t.value);
+    if (val > 0) {
+      setGemsPerDollarFromBundle(val);
     }
   }
 });
@@ -426,11 +447,11 @@ document.addEventListener("change", (e) => {
     ui.arenaDirectBoxSource = "";
     renderArenaEvView(true);
     return;
-  } else if (a === "arenaGemsPerDollar") {
-    ui.arenaGemsPerDollar = Math.max(1, parseFloat(t.value) || 200);
-    renderArenaEvView(true);
-    return;
-  } else return;
+  } else if (a === "arenaGemBundlePrice") {
+    const val = parseFloat(t.value);
+    if (val > 0) setGemsPerDollarFromBundle(val);
+    else return;
+  }
   render();
 });
 

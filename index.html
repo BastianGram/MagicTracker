@@ -11,24 +11,28 @@
 <header>
   <div class="header-left">
     <h1>Draft Value Tracker</h1>
-      <nav class="tabs" role="tablist" aria-label="Main views">
-      <!-- Navigation buttons -->
+    <nav class="tabs" role="tablist" aria-label="Main views">
       <button type="button" class="tab-btn active" data-act="tab" data-tab="overview" aria-selected="true">Overview</button>
       <button type="button" class="tab-btn" data-act="tab" data-tab="drafts" aria-selected="false">Drafts</button>
       <button type="button" class="tab-btn" data-act="tab" data-tab="cards" aria-selected="false">My Cards <span id="cardsTabBadge" class="badge">0</span></button>
       <button type="button" class="tab-btn" data-act="tab" data-tab="arena" aria-selected="false">Arena EV</button>
     </nav>
-    </nav>
   </div>
   <div class="header-right">
-    <label>
-      <select id="cur" data-act="cur">
-        <option value="dkk">DKK (converted from EUR)</option>
-        <option value="eur">EUR (Cardmarket)</option>
-        <option value="usd">USD (TCGplayer)</option>
-      </select>
-    </label>
     <div id="authBar" class="auth-bar"></div>
+    <button
+      type="button"
+      class="icon-btn tab-btn"
+      data-act="tab"
+      data-tab="settings"
+      aria-label="Settings"
+      title="Settings"
+    >
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="3"></circle>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+      </svg>
+    </button>
   </div>
 </header>
 <small id="rate" class="rate-note"></small>
@@ -122,6 +126,9 @@
     <div id="cardsGallery"></div>
   </section>
 </div>
+
+<!-- SETTINGS VIEW -->
+<div id="view-settings" style="display:none"></div>
 
 <!-- ARENA EV CALCULATOR VIEW -->
 <div id="view-arena" style="display:none"></div>
