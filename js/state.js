@@ -79,14 +79,16 @@ export const ui = {
   arenaEvent: "premier",
   arenaWinRate: 55,
   arenaEntryCurrency: "gems",
-  arenaPackVal: 200,
-  arenaDraftCardsVal: 400,
+  arenaPackVal: 20,
+  arenaDraftCardsVal: 60,
+  arenaDirectPoolVal: 120,
   arenaIncludePlayIn: true,
-  arenaDirectUniverse: "uw",      // 'uw' (6,000 gems) or 'ub' (8,000 gems)
-  arenaDirectBooster: "play",     // 'play' or 'collector'
-  arenaDirectSet: "",             // e.g. "Star Trek", "Edge of Eternities"
-  arenaDirectBoxGems: 26000,      // Estimated box market value converted to gems (~$130 @ 200 gems/$)
-  arenaGemsPerDollar: 200         // 20,000 gems = $100 bundle -> 200 gems/$
+  arenaDirectUniverse: "uw", // 'uw' (6,000 gems) or 'ub' (8,000 gems)
+  arenaDirectBooster: "play", // 'play' or 'collector'
+  arenaDirectSet: "", // e.g. "Lorwyn Eclipsed", "Final Fantasy"
+  arenaDirectBoxUsd: 130, // Physical booster box value in USD ($)
+  arenaDirectBoxSource: "", // Populated when fetched from TCGplayer/TCGCSV
+  arenaGemsPerDollar: 200, // 20,000 gems = $100 bundle -> 200 gems/$
 };
 
 export const esc = (s) =>

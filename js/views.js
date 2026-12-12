@@ -1121,7 +1121,9 @@ function calcArenaEv(evKey, gameWinPct) {
   const packVal = Number(ui.arenaPackVal) || 0;
   // Sealed events give 6 packs of cards instead of 3 draft packs (approx 2x draft cards value)
   const draftVal = (Number(ui.arenaDraftCardsVal) || 0) * (ev.isDirect ? 2 : 1);
-  const boxValGems = ev.isDirect ? Number(ui.arenaDirectBoxGems) || 0 : 0;
+  const rate = Math.max(1, Number(ui.arenaGemsPerDollar) || 200);
+  const boxValUsd = ev.isDirect ? Number(ui.arenaDirectBoxUsd) || 0 : 0;
+  const boxValGems = boxValUsd * rate;
   const playInVal = ui.arenaIncludePlayIn ? 200 : 0;
 
   let expGems = 0;
@@ -1194,7 +1196,7 @@ function gemsToUsdStr(gems, signedMode = false) {
   return `${prefix}$${Math.abs(usd).toFixed(2)}`;
 }
 
-export function renderArenaEvView() {
+export function renderArenaEvView(resultsOnly = false) {
   const host = $("#view-arena");
   if (!host) return;
 
@@ -1257,6 +1259,73 @@ export function renderArenaEvView() {
     })
     .join("");
 
+  const directHeaderLabel =
+    ui.arenaEvent === "direct"
+      ? `Arena Direct (${ui.arenaDirectUniverse.toUpperCase()})`
+      : "Arena Direct";
+
+  const resultsHtml = `
+      <div class="big ${cls(expNetGems)}">
+        ${signedGems(expNetGems)}
+        ${ev.isDirect ? `<span style="font-size:18px;margin-left:6px">(${gemsToUsdStr(expNetGems, true)})</span>` : ""}
+        <small style="font-size:14px;font-weight:400;color:var(--mut)">expected net value per run</small>
+      </div>
+
+      <div class="stats" style="margin-top:12px">
+        <span>Entry Cost<b>${Math.round(entryGems).toLocaleString()} gems${ev.isDirect ? ` (${gemsToUsdStr(entryGems)})` : ""}</b></span>
+        <span>Expected Total Return<b>${Math.round(expTotalGems).toLocaleString()} gems${ev.isDirect ? ` (${gemsToUsdStr(expTotalGems)})` : ""}</b></span>
+        <span>Avg Gems Won<b class="${cls(expNetGemsOnly)}">${Math.round(expGems).toLocaleString()} (${signedGems(expNetGemsOnly)})</b></span>
+        <span>Avg Reward Packs<b>${expPacks.toFixed(2)}</b></span>
+        ${
+          ev.isDirect
+            ? `<span>Avg Boxes / Run<b>${expBoxes.toFixed(3)} (${(expBoxes * 100).toFixed(1)}%)</b></span>`
+            : ""
+        }
+        <span>Break-Even Win Rate<b>${breakEvenTotal !== null ? breakEvenTotal.toFixed(1) + "%" : ">80%"}</b></span>
+        <span>"Go Infinite" (Gems Only)<b>${breakEvenInfinite !== null ? breakEvenInfinite.toFixed(1) + "%" : ">80%"}</b></span>
+      </div>
+      ${
+        ev.type === "bo3_3"
+          ? `<small style="display:block;margin-top:10px;color:var(--mut)">Traditional Draft uses Best-of-Three matches: a ${ui.arenaWinRate}% game win rate equals a <b>${(Math.pow(ui.arenaWinRate / 100, 2) * (3 - 2 * (ui.arenaWinRate / 100)) * 100).toFixed(1)}%</b> match win rate, plus ${expPlayIn.toFixed(2)} avg Play-In Points (valued at 200 gems/pt).</small>`
+          : ""
+      }
+      ${
+        ev.isDirect
+          ? `<small style="display:block;margin-top:10px;color:var(--mut)">Box price of <b>$${Number(ui.arenaDirectBoxUsd).toFixed(2)}</b> = <b>${Math.round(Number(ui.arenaDirectBoxUsd) * (Number(ui.arenaGemsPerDollar) || 200)).toLocaleString()} gems</b> at ${ui.arenaGemsPerDollar} gems/$1 ($100 = 20,000 gems). Play Booster Direct awards boxes at 6 wins (1×) and 7 wins (2×); Collector Booster Direct awards 1× box at 7 wins (and gems/packs at 6 wins).</small>`
+          : ""
+      }
+    </section>
+
+    <div class="grid-2">
+      <section class="card">
+        <h2>Payout Breakdown (${esc(ev.name)} @ ${ui.arenaWinRate}%)</h2>
+        <div class="wrap"><table>
+          <tr><th>Record</th><th>Chance</th><th>Gems</th><th>Packs</th>${ev.isDirect ? "<th>Physical Prize</th>" : ""}<th>Total Value</th><th>Net +/−</th></tr>
+          ${outcomeRows}
+        </table></div>
+      </section>
+
+      <section class="card">
+        <h2>Format Comparison by Game Win Rate</h2>
+        <div class="wrap"><table>
+          <tr><th>Win Rate</th><th>Premier</th><th>Quick</th><th>Trad. (Bo3)</th><th>${esc(directHeaderLabel)}</th></tr>
+          ${compRows}
+        </table></div>
+        <small class="help-text" style="display:block;margin-top:10px">
+          Net expected return includes gem prizes, reward packs (${ui.arenaPackVal}g each), opened pool cards, Play-In Points, and physical booster boxes (${Math.round(Number(ui.arenaDirectBoxUsd) * (Number(ui.arenaGemsPerDollar) || 200)).toLocaleString()}g each), minus entry fee.
+        </small>
+      </section>
+    </div>
+  `;
+
+  if (resultsOnly) {
+    const resHost = $("#arenaResults");
+    if (resHost) {
+      resHost.innerHTML = resultsHtml;
+      return;
+    }
+  }
+
   const directControls = ev.isDirect
     ? `
       <div class="row-flex" style="margin:0 0 18px;padding:12px;border:1px solid var(--bd);border-radius:8px;flex-wrap:wrap;gap:14px;align-items:end">
@@ -1274,26 +1343,25 @@ export function renderArenaEvView() {
             <option value="collector" ${ui.arenaDirectBooster === "collector" ? "selected" : ""}>Collector Boosters (7 wins)</option>
           </select>
         </label>
-        <label style="min-width:180px;flex:1">
+        <label style="min-width:170px;flex:1">
           Specific Set
-          <input type="text" placeholder="e.g. Star Trek, Lorwyn Eclipsed..." value="${esc(ui.arenaDirectSet || "")}" data-act="arenaDirectSet">
+          <input type="text" placeholder="e.g. Edge of Eternities, Final Fantasy..." value="${esc(ui.arenaDirectSet || "")}" data-act="arenaDirectSet">
         </label>
-        <label style="max-width:165px">
-          Box Value (gems)
-          <input type="number" min="0" max="200000" step="500" value="${ui.arenaDirectBoxGems}" data-act="arenaDirectBoxGems">
-        </label>
-        <label style="max-width:140px">
+        <div style="display:flex;gap:8px;align-items:end">
+          <label style="max-width:130px">
+            Box Price (USD)
+            <input type="number" min="0" max="5000" step="1" value="${ui.arenaDirectBoxUsd}" data-act="arenaDirectBoxUsd">
+          </label>
+          <button type="button" id="fetchBoxPriceBtn" data-act="fetchArenaBoxPrice">Fetch Price</button>
+        </div>
+        <label style="max-width:130px">
           Gems / $1 USD
           <input type="number" min="1" max="1000" step="10" value="${ui.arenaGemsPerDollar}" data-act="arenaGemsPerDollar">
         </label>
       </div>
+      <div id="arenaBoxStatus" style="margin:-10px 0 14px;font-size:13px;color:var(--mut)">${esc(ui.arenaDirectBoxSource || "")}</div>
     `
     : "";
-
-  const directHeaderLabel =
-    ui.arenaEvent === "direct"
-      ? `Arena Direct (${ui.arenaDirectUniverse.toUpperCase()})`
-      : "Arena Direct";
 
   host.innerHTML = `
     <section class="card">
@@ -1330,64 +1398,23 @@ export function renderArenaEvView() {
         }
         <label style="max-width:140px">
           Pack Value (gems)
-          <input type="number" min="0" max="200" step="10" value="${ui.arenaPackVal}" data-act="arenaPackVal">
+          <input type="number" min="0" max="10000" step="10" value="${ui.arenaPackVal}" data-act="arenaPackVal">
         </label>
-        <label style="max-width:165px">
-          ${ev.isDirect ? "Sealed Pool (base gems)" : "Drafted Cards (gems)"}
-          <input type="number" min="0" max="1000" step="25" value="${ui.arenaDraftCardsVal}" data-act="arenaDraftCardsVal">
-        </label>
-      </div>
-
-      <div class="big ${cls(expNetGems)}">
-        ${signedGems(expNetGems)}
-        ${ev.isDirect ? `<span style="font-size:18px;margin-left:6px">(${gemsToUsdStr(expNetGems, true)})</span>` : ""}
-        <small style="font-size:14px;font-weight:400;color:var(--mut)">expected net value per run</small>
-      </div>
-
-      <div class="stats" style="margin-top:12px">
-        <span>Entry Cost<b>${Math.round(entryGems).toLocaleString()} gems${ev.isDirect ? ` (${gemsToUsdStr(entryGems)})` : ""}</b></span>
-        <span>Expected Total Return<b>${Math.round(expTotalGems).toLocaleString()} gems${ev.isDirect ? ` (${gemsToUsdStr(expTotalGems)})` : ""}</b></span>
-        <span>Avg Gems Won<b class="${cls(expNetGemsOnly)}">${Math.round(expGems).toLocaleString()} (${signedGems(expNetGemsOnly)})</b></span>
-        <span>Avg Reward Packs<b>${expPacks.toFixed(2)}</b></span>
         ${
           ev.isDirect
-            ? `<span>Avg Boxes / Run<b>${expBoxes.toFixed(3)} (${(expBoxes * 100).toFixed(1)}%)</b></span>`
-            : ""
+            ? `<label style="max-width:165px">
+                Sealed Pool (gems)
+                <input type="number" min="0" max="10000" step="25" value="${ui.arenaDirectPoolVal}" data-act="arenaDirectPoolVal">
+              </label>`
+            : `<label style="max-width:165px">
+                Drafted Cards (gems)
+                <input type="number" min="0" max="10000" step="25" value="${ui.arenaDraftCardsVal}" data-act="arenaDraftCardsVal">
+              </label>`
         }
-        <span>Break-Even Win Rate<b>${breakEvenTotal !== null ? breakEvenTotal.toFixed(1) + "%" : ">80%"}</b></span>
-        <span>"Go Infinite" (Gems Only)<b>${breakEvenInfinite !== null ? breakEvenInfinite.toFixed(1) + "%" : ">80%"}</b></span>
       </div>
-      ${
-        ev.type === "bo3_3"
-          ? `<small style="display:block;margin-top:10px;color:var(--mut)">Traditional Draft uses Best-of-Three matches: a ${ui.arenaWinRate}% game win rate equals a <b>${(Math.pow(ui.arenaWinRate / 100, 2) * (3 - 2 * (ui.arenaWinRate / 100)) * 100).toFixed(1)}%</b> match win rate, plus ${expPlayIn.toFixed(2)} avg Play-In Points (valued at 200 gems/pt).</small>`
-          : ""
-      }
-      ${
-        ev.isDirect
-          ? `<small style="display:block;margin-top:10px;color:var(--mut)">Box value of ${Number(ui.arenaDirectBoxGems).toLocaleString()} gems ≈ <b>${gemsToUsdStr(ui.arenaDirectBoxGems)}</b> at ${ui.arenaGemsPerDollar} gems/$1 ($100 = 20,000 gems). Play Booster Direct awards boxes at 6 wins (1×) and 7 wins (2×); Collector Booster Direct awards 1× box at 7 wins (and gems/packs at 6 wins).</small>`
-          : ""
-      }
-    </section>
 
-    <div class="grid-2">
-      <section class="card">
-        <h2>Payout Breakdown (${esc(ev.name)} @ ${ui.arenaWinRate}%)</h2>
-        <div class="wrap"><table>
-          <tr><th>Record</th><th>Chance</th><th>Gems</th><th>Packs</th>${ev.isDirect ? "<th>Physical Prize</th>" : ""}<th>Total Value</th><th>Net +/−</th></tr>
-          ${outcomeRows}
-        </table></div>
-      </section>
-
-      <section class="card">
-        <h2>Format Comparison by Game Win Rate</h2>
-        <div class="wrap"><table>
-          <tr><th>Win Rate</th><th>Premier</th><th>Quick</th><th>Trad. (Bo3)</th><th>${esc(directHeaderLabel)}</th></tr>
-          ${compRows}
-        </table></div>
-        <small class="help-text" style="display:block;margin-top:10px">
-          Net expected return includes gem prizes, reward packs (${ui.arenaPackVal}g each), opened pool cards, Play-In Points, and physical booster boxes (${Number(ui.arenaDirectBoxGems).toLocaleString()}g each), minus entry fee.
-        </small>
-      </section>
-    </div>
+      <div id="arenaResults">
+        ${resultsHtml}
+      </div>
   `;
 }

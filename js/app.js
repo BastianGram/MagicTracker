@@ -4,6 +4,7 @@ import {
   refreshSessions,
   backfillMissingImages,
   loadRates,
+  fetchSealedBoxPrice,
 } from "./scryfall.js";
 import {
   fillCfg,
@@ -231,8 +232,37 @@ document.addEventListener("click", async (e) => {
   } else if (a === "arenaEvent") {
     ui.arenaEvent = t.dataset.ev;
     render();
+  } else if (a === "fetchArenaBoxPrice") {
+    await triggerFetchArenaBoxPrice();
   }
 });
+
+async function triggerFetchArenaBoxPrice() {
+  const btn = document.querySelector('[data-act="fetchArenaBoxPrice"]');
+  const statusEl = $("#arenaBoxStatus");
+  if (btn) btn.disabled = true;
+  if (statusEl) {
+    statusEl.className = "";
+    statusEl.textContent = "Looking up TCGplayer market price...";
+  }
+  try {
+    const res = await fetchSealedBoxPrice(
+      ui.arenaDirectSet,
+      ui.arenaDirectBooster,
+    );
+    ui.arenaDirectBoxUsd = Math.round(res.usd * 100) / 100;
+    ui.arenaDirectBoxSource = `TCGplayer market price: $${res.usd.toFixed(2)} (${res.productName})`;
+    render();
+  } catch (err) {
+    ui.arenaDirectBoxSource = "";
+    if (statusEl) {
+      statusEl.className = "err";
+      statusEl.textContent = err.message;
+    }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
 
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
@@ -241,19 +271,44 @@ document.addEventListener("keydown", (e) => {
       renderModal();
     }
     closeAuthModal();
+  } else if (e.key === "Enter" && e.target?.dataset?.act === "arenaDirectSet") {
+    e.preventDefault();
+    ui.arenaDirectSet = e.target.value;
+    triggerFetchArenaBoxPrice();
   }
 });
 
 document.addEventListener("input", (e) => {
-  if (e.target.dataset.act === "cardSearch") {
-    ui.search = e.target.value;
+  const t = e.target;
+  const a = t.dataset.act;
+  if (!a) return;
+
+  if (a === "cardSearch") {
+    ui.search = t.value;
     render();
-  } else if (e.target.dataset.act === "arenaWinRate") {
-    ui.arenaWinRate = parseInt(e.target.value, 10) || 50;
-    renderArenaEvView();
-  } else if (e.target.dataset.act === "arenaDirectSet") {
-    ui.arenaDirectSet = e.target.value;
-    // Update the heading live without stealing focus from the text box
+  } else if (a === "arenaWinRate") {
+    ui.arenaWinRate = parseInt(t.value, 10) || 50;
+    const lbl = $("#arenaWrLabel");
+    if (lbl) lbl.textContent = `${ui.arenaWinRate}%`;
+    renderArenaEvView(true);
+  } else if (a === "arenaPackVal") {
+    ui.arenaPackVal = Math.max(0, parseFloat(t.value) || 0);
+    renderArenaEvView(true);
+  } else if (a === "arenaDraftCardsVal") {
+    ui.arenaDraftCardsVal = Math.max(0, parseFloat(t.value) || 0);
+    renderArenaEvView(true);
+  } else if (a === "arenaDirectPoolVal") {
+    ui.arenaDirectPoolVal = Math.max(0, parseFloat(t.value) || 0);
+    renderArenaEvView(true);
+  } else if (a === "arenaDirectBoxUsd") {
+    ui.arenaDirectBoxUsd = Math.max(0, parseFloat(t.value) || 0);
+    ui.arenaDirectBoxSource = "";
+    renderArenaEvView(true);
+  } else if (a === "arenaGemsPerDollar") {
+    ui.arenaGemsPerDollar = Math.max(1, parseFloat(t.value) || 200);
+    renderArenaEvView(true);
+  } else if (a === "arenaDirectSet") {
+    ui.arenaDirectSet = t.value;
     const h2 = document.querySelector("#view-arena h2");
     if (h2) {
       const univ =
@@ -288,31 +343,53 @@ document.addEventListener("change", (e) => {
   else if (a === "cardSort") ui.sort = t.value;
   else if (a === "cardGroup") ui.group = t.checked;
   else if (a === "arenaEntryCurrency") ui.arenaEntryCurrency = t.value;
-  else if (a === "arenaPackVal")
+  else if (a === "arenaPackVal") {
     ui.arenaPackVal = Math.max(0, parseFloat(t.value) || 0);
-  else if (a === "arenaDraftCardsVal")
+    renderArenaEvView(true);
+    return;
+  } else if (a === "arenaDraftCardsVal") {
     ui.arenaDraftCardsVal = Math.max(0, parseFloat(t.value) || 0);
-  else if (a === "arenaDirectUniverse") {
+    renderArenaEvView(true);
+    return;
+  } else if (a === "arenaDirectPoolVal") {
+    ui.arenaDirectPoolVal = Math.max(0, parseFloat(t.value) || 0);
+    renderArenaEvView(true);
+    return;
+  } else if (a === "arenaDirectUniverse") {
     ui.arenaDirectUniverse = t.value;
-    // Automatically adjust default box value when switching between UW/UB or Play/Collector
+    ui.arenaDirectBoxSource = "";
     if (ui.arenaDirectBooster === "collector") {
-      ui.arenaDirectBoxGems = t.value === "ub" ? 75000 : 50000;
+      ui.arenaDirectBoxUsd = t.value === "ub" ? 375 : 250;
     } else {
-      ui.arenaDirectBoxGems = t.value === "ub" ? 32000 : 25000;
+      ui.arenaDirectBoxUsd = t.value === "ub" ? 160 : 125;
     }
+    render();
+    if (ui.arenaDirectSet?.trim()) triggerFetchArenaBoxPrice();
+    return;
   } else if (a === "arenaDirectBooster") {
     ui.arenaDirectBooster = t.value;
+    ui.arenaDirectBoxSource = "";
     if (t.value === "collector") {
-      ui.arenaDirectBoxGems = ui.arenaDirectUniverse === "ub" ? 75000 : 50000;
+      ui.arenaDirectBoxUsd = ui.arenaDirectUniverse === "ub" ? 375 : 250;
     } else {
-      ui.arenaDirectBoxGems = ui.arenaDirectUniverse === "ub" ? 32000 : 25000;
+      ui.arenaDirectBoxUsd = ui.arenaDirectUniverse === "ub" ? 160 : 125;
     }
-  } else if (a === "arenaDirectSet") ui.arenaDirectSet = t.value;
-  else if (a === "arenaDirectBoxGems")
-    ui.arenaDirectBoxGems = Math.max(0, parseFloat(t.value) || 0);
-  else if (a === "arenaGemsPerDollar")
+    render();
+    if (ui.arenaDirectSet?.trim()) triggerFetchArenaBoxPrice();
+    return;
+  } else if (a === "arenaDirectSet") {
+    ui.arenaDirectSet = t.value;
+    return;
+  } else if (a === "arenaDirectBoxUsd") {
+    ui.arenaDirectBoxUsd = Math.max(0, parseFloat(t.value) || 0);
+    ui.arenaDirectBoxSource = "";
+    renderArenaEvView(true);
+    return;
+  } else if (a === "arenaGemsPerDollar") {
     ui.arenaGemsPerDollar = Math.max(1, parseFloat(t.value) || 200);
-  else return;
+    renderArenaEvView(true);
+    return;
+  } else return;
   render();
 });
 
