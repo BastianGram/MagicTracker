@@ -7,6 +7,7 @@ import {
   onSavePush,
   switchUserState,
   setGemsPerDollarFromBundle,
+  applySavedWinRateForEvent,
 } from "./state.js";
 import {
   addCards,
@@ -82,8 +83,12 @@ function applyStateFromUrl() {
     S.active = sub || null;
   } else if (tab === "arena" && sub) {
     const validEvents = new Set(["premier", "quick", "traditional", "direct"]);
-    if (validEvents.has(sub)) ui.arenaEvent = sub;
+    if (validEvents.has(sub)) {
+      ui.arenaEvent = sub;
+      applySavedWinRateForEvent(sub);
+    }
   }
+
   return true;
 }
 
@@ -263,6 +268,10 @@ document.addEventListener("click", async (e) => {
     ui.modalKey = t.dataset.key;
     ui.modalFace = 0;
     renderModal();
+  } else if (a === "arenaEvent") {
+    ui.arenaEvent = t.dataset.ev;
+    applySavedWinRateForEvent(ui.arenaEvent);
+    render();
   } else if (a === "flipModal") {
     ui.modalFace = ui.modalFace === 1 ? 0 : 1;
     renderModal();
@@ -404,11 +413,22 @@ document.addEventListener("change", (e) => {
   else if (a === "cardFilter") ui.filter = t.value;
   else if (a === "cardSort") ui.sort = t.value;
   else if (a === "cardGroup") ui.group = t.checked;
-  else if (a === "arenaEntryCurrency") ui.arenaEntryCurrency = t.value;
   else if (a === "arenaPackVal") {
     ui.arenaPackVal = Math.max(0, parseFloat(t.value) || 0);
     renderArenaEvView(true);
     return;
+  } else if (a === "arenaDefaultWr") {
+    const evKey = t.dataset.ev;
+    if (!S.arenaWinRates) S.arenaWinRates = {};
+    const raw = t.value.trim();
+    if (raw === "") {
+      S.arenaWinRates[evKey] = null;
+    } else {
+      const num = Math.max(0, Math.min(100, parseFloat(raw) || 0));
+      S.arenaWinRates[evKey] = num;
+      t.value = num;
+    }
+    if (ui.arenaEvent === evKey) applySavedWinRateForEvent(evKey);
   } else if (a === "arenaDraftCardsVal") {
     ui.arenaDraftCardsVal = Math.max(0, parseFloat(t.value) || 0);
     renderArenaEvView(true);

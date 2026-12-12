@@ -106,7 +106,7 @@ function buildArenaEvChartSvg(evKey, currentWr, isDirect) {
       </svg>
       <div class="chart-legend">
         <span><i class="legend-dot" style="background:var(--acc)"></i>Expected Net EV (${currentWr}% WR: ${signedGems(curRes.expNetGems)}${isDirect ? ` / ${gemsToUsdStr(curRes.expNetGems, true)}` : ""})</span>
-        <span><i class="legend-dot" style="background:var(--mut)"></i>0g Break-Even Line</span>
+        <span><i class="legend-dot" style="background:var(--mut)"></i>Break-Even Line</span>
       </div>
     </div>
   `;
@@ -217,6 +217,30 @@ export function renderSettingsView() {
         </label>
         <button type="button" id="cacheImgsBtn" data-act="cacheImgs">Cache Missing Card Images</button>
       </div>
+    </section>
+    <section class="card">
+      <h2>Expected Arena Win Rates (%)</h2>
+      <div class="row-flex" style="margin:12px 0;flex-wrap:wrap;gap:14px;align-items:end">
+        <label style="max-width:155px">
+          Arena Direct
+          <input type="number" min="0" max="100" step="0.5" placeholder="50" value="${S.arenaWinRates?.direct ?? ""}" data-act="arenaDefaultWr" data-ev="direct">
+        </label>
+        <label style="max-width:155px">
+          Premier Draft
+          <input type="number" min="0" max="100" step="0.5" placeholder="50" value="${S.arenaWinRates?.premier ?? ""}" data-act="arenaDefaultWr" data-ev="premier">
+        </label>
+        <label style="max-width:155px">
+          Quick Draft
+          <input type="number" min="0" max="100" step="0.5" placeholder="50" value="${S.arenaWinRates?.quick ?? ""}" data-act="arenaDefaultWr" data-ev="quick">
+        </label>
+        <label style="max-width:155px">
+          Traditional Draft
+          <input type="number" min="0" max="100" step="0.5" placeholder="50" value="${S.arenaWinRates?.traditional ?? ""}" data-act="arenaDefaultWr" data-ev="traditional">
+        </label>
+      </div>
+      <small class="help-text">
+        Sets the starting win-rate slider position for each event (defaults to 50% if blank). Automatically updated when synced with the MTGA tracker plugin.
+      </small>
     </section>
   `;
 }
@@ -1253,9 +1277,7 @@ function outcomeProbs(type, gameWinPct) {
 function calcArenaEv(evKey, gameWinPct) {
   const ev = getArenaEventDef(evKey);
   const probs = outcomeProbs(ev.type, gameWinPct);
-  const useGold =
-    !ev.isDirect && ui.arenaEntryCurrency === "gold" && ev.goldEntry;
-  const entryGems = useGold ? ev.goldEntry * 0.15 : ev.gemEntry;
+  const entryGems = ev.gemEntry;
   const packVal = Number(ui.arenaPackVal) || 0;
   // Sealed events give 6 packs of cards instead of 3 draft packs (approx 2x draft cards value)
   const draftVal = (Number(ui.arenaDraftCardsVal) || 0) * (ev.isDirect ? 2 : 1);
@@ -1403,21 +1425,15 @@ export function renderArenaEvView(resultsOnly = false) {
     })
     .join("");
 
-  const directHeaderLabel =
-    ui.arenaEvent === "direct"
-      ? `Arena Direct (${ui.arenaDirectUniverse.toUpperCase()})`
-      : "Arena Direct";
-
   const resultsHtml = `
+      <small style="font-size:14px;font-weight:400;color:var(--mut)">Expected net value per run</small>
       <div class="big ${cls(expNetGems)}">
         ${signedGems(expNetGems)}
         ${ev.isDirect ? `<span style="font-size:18px;margin-left:6px">(${gemsToUsdStr(expNetGems, true)})</span>` : ""}
-        <small style="font-size:14px;font-weight:400;color:var(--mut)">expected net value per run</small>
       </div>
 
       <div class="stats" style="margin-top:12px">
         <span>Entry Cost<b>${Math.round(entryGems).toLocaleString()} gems (${gemsToUserPriceStr(entryGems)})</b></span>
-        <span>Expected Total Return<b>${Math.round(expTotalGems).toLocaleString()} gems${ev.isDirect ? ` (${gemsToUsdStr(expTotalGems)})` : ""}</b></span>
         <span>Avg Gems Won<b class="${cls(expNetGemsOnly)}">${Math.round(expGems).toLocaleString()} (${signedGems(expNetGemsOnly)})</b></span>
       </div>
       ${
@@ -1425,15 +1441,10 @@ export function renderArenaEvView(resultsOnly = false) {
           ? `<small style="display:block;margin-top:10px;color:var(--mut)">Traditional Draft uses Best-of-Three matches: a ${ui.arenaWinRate}% game win rate equals a <b>${(Math.pow(ui.arenaWinRate / 100, 2) * (3 - 2 * (ui.arenaWinRate / 100)) * 100).toFixed(1)}%</b> match win rate, plus ${expPlayIn.toFixed(2)} avg Play-In Points (valued at 200 gems/pt).</small>`
           : ""
       }
-      ${
-        ev.isDirect
-          ? `<small style="display:block;margin-top:10px;color:var(--mut)">Box price of <b>$${Number(ui.arenaDirectBoxUsd).toFixed(2)}</b> = <b>${Math.round(Number(ui.arenaDirectBoxUsd) * (Number(ui.arenaGemsPerDollar) || 200)).toLocaleString()} gems</b> (at ${Math.round(ui.arenaGemsPerDollar)} gems/$1, configured in Settings). Play Booster Direct awards boxes at 6 wins (1×) and 7 wins (2×); Collector Booster Direct awards 1× box at 7 wins (and gems/packs at 6 wins).</small>`
-          : ""
-      }
       ${buildArenaEvChartSvg(ui.arenaEvent, ui.arenaWinRate, ev.isDirect)}
     </section>
 
-    <div class="grid-2">
+<div class="grid-2">
       <section class="card">
         <h2>Payout Breakdown (${esc(ev.name)} @ ${ui.arenaWinRate}%)</h2>
         <div class="wrap"><table>
@@ -1446,7 +1457,7 @@ export function renderArenaEvView(resultsOnly = false) {
         <h2>Run Benchmarks &amp; Non-Gem Rewards</h2>
         <div class="stats" style="margin-top:12px">
           <span>Break-Even Win Rate<b>${breakEvenTotal !== null ? breakEvenTotal.toFixed(1) + "%" : ">80%"}</b></span>
-          <span>"Go Infinite" (Gems Only)<b>${breakEvenInfinite !== null ? breakEvenInfinite.toFixed(1) + "%" : ">80%"}</b></span>
+          <span>Go Infinite (Gems Only)<b>${breakEvenInfinite !== null ? breakEvenInfinite.toFixed(1) + "%" : ">80%"}</b></span>
           <span>Avg Reward Packs<b>${expPacks.toFixed(2)}</b></span>
           ${
             ev.isDirect
@@ -1454,9 +1465,14 @@ export function renderArenaEvView(resultsOnly = false) {
               : ""
           }
         </div>
-        <small class="help-text" style="display:block;margin-top:14px">
-          <b>Break-Even</b> includes gem prizes, reward packs (${ui.arenaPackVal}g each), opened pool cards${ev.type === "bo3_3" ? ", and Play-In Points" : ""}${ev.isDirect ? `, and booster boxes (${Math.round(Number(ui.arenaDirectBoxUsd) * (Number(ui.arenaGemsPerDollar) || 200)).toLocaleString()}g each)` : ""}. <b>"Go Infinite"</b> counts raw gem prizes only.
-        </small>
+        <div style="margin-top:14px;display:flex;flex-direction:column;gap:4px">
+          <small class="help-text">
+            <b>Break-Even</b> includes gem prizes, reward packs (${ui.arenaPackVal}g each), opened pool cards${ev.type === "bo3_3" ? ", and Play-In Points" : ""}${ev.isDirect ? `, and booster boxes (${Math.round(Number(ui.arenaDirectBoxUsd) * (Number(ui.arenaGemsPerDollar) || 200)).toLocaleString()}g each)` : ""}.
+          </small>
+          <small class="help-text">
+            <b>Go Infinite</b> counts raw gem prizes only.
+          </small>
+        </div>
       </section>
     </div>
   `;
@@ -1527,10 +1543,10 @@ export function renderArenaEvView(resultsOnly = false) {
     <section class="card">
       <div class="section-head">
         <div class="seg" role="group" aria-label="Arena event type">
+          <button type="button" class="seg-btn ${ui.arenaEvent === "direct" ? "active" : ""}" data-act="arenaEvent" data-ev="direct">Arena Direct</button>
           <button type="button" class="seg-btn ${ui.arenaEvent === "premier" ? "active" : ""}" data-act="arenaEvent" data-ev="premier">Premier Draft</button>
           <button type="button" class="seg-btn ${ui.arenaEvent === "quick" ? "active" : ""}" data-act="arenaEvent" data-ev="quick">Quick Draft</button>
           <button type="button" class="seg-btn ${ui.arenaEvent === "traditional" ? "active" : ""}" data-act="arenaEvent" data-ev="traditional">Traditional Draft</button>
-          <button type="button" class="seg-btn ${ui.arenaEvent === "direct" ? "active" : ""}" data-act="arenaEvent" data-ev="direct">Arena Direct</button>
         </div>
       </div>
 
@@ -1541,17 +1557,6 @@ export function renderArenaEvView(resultsOnly = false) {
           Game Win Rate: <b id="arenaWrLabel">${ui.arenaWinRate}%</b>
           <input type="range" id="arenaWrSlider" min="30" max="80" step="1" value="${ui.arenaWinRate}" data-act="arenaWinRate">
         </label>
-        ${
-          ev.goldEntry
-            ? `<label style="max-width:165px">
-                Entry Currency
-                <select id="arenaEntryCur" data-act="arenaEntryCurrency">
-                  <option value="gems" ${ui.arenaEntryCurrency === "gems" ? "selected" : ""}>Gems (${ev.gemEntry.toLocaleString()})</option>
-                  <option value="gold" ${ui.arenaEntryCurrency === "gold" ? "selected" : ""}>Gold (${ev.goldEntry.toLocaleString()} ≈ ${Math.round(ev.goldEntry * 0.15)}g)</option>
-                </select>
-              </label>`
-            : ""
-        }
         <label style="max-width:140px">
           Pack Value (gems)
           <input type="number" min="0" max="10000" step="10" value="${ui.arenaPackVal}" data-act="arenaPackVal">

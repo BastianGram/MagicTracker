@@ -76,8 +76,13 @@ export const ui = {
   modalFace: 0,
   autoBackfillTried: false,
   guestDismissed: false,
-  arenaEvent: "premier",
-  arenaWinRate: 55,
+  arenaEvent: "direct",
+  arenaWinRates: {
+    direct: null,
+    premier: null,
+    quick: null,
+    traditional: null,
+  },
   arenaEntryCurrency: "gems",
   arenaPackVal: 20,
   arenaDraftCardsVal: 60,
@@ -102,6 +107,12 @@ export const esc = (s) =>
         '"': "&quot;",
       })[c],
   );
+
+export function applySavedWinRateForEvent(evKey) {
+  const saved = S.arenaWinRates?.[evKey];
+  ui.arenaWinRate =
+    typeof saved === "number" && Number.isFinite(saved) ? saved : 50;
+}
 
 export const money = (n) =>
   new Intl.NumberFormat(undefined, {
