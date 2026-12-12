@@ -250,6 +250,9 @@ async function triggerFetchArenaBoxPrice() {
       ui.arenaDirectSet,
       ui.arenaDirectBooster,
     );
+    if (typeof res.isUb === "boolean") {
+      ui.arenaDirectUniverse = res.isUb ? "ub" : "uw";
+    }
     ui.arenaDirectBoxUsd = Math.round(res.usd * 100) / 100;
     ui.arenaDirectBoxSource = `TCGplayer market price: $${res.usd.toFixed(2)} (${res.productName})`;
     render();

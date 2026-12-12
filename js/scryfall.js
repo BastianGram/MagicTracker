@@ -425,9 +425,28 @@ export async function fetchSealedBoxPrice(setName, boosterType = "play") {
   candidates.sort((a, b) => a.product.name.length - b.product.name.length);
   const best = candidates[0];
 
+  // Check Scryfall for non-reprint Universes Beyond cards in this set
+  let isUb = false;
+  try {
+    const setFilter = group.abbreviation
+      ? `e:${group.abbreviation.toLowerCase()}`
+      : `set:"${group.name}"`;
+    const ubRes = await fetch(
+      `https://api.scryfall.com/cards/search?q=${encodeURIComponent(
+        `${setFilter} is:ub -is:reprint`
+      )}`,
+      { headers: { Accept: "application/json" } }
+    );
+    isUb = ubRes.ok;
+  } catch {
+    isUb = false;
+  }
+
   return {
     usd: best.usd,
     productName: best.product.name,
-    groupName: group.name,
+    setCode: group.abbreviation || "",
+    setName: group.name,
+    isUb,
   };
 }
