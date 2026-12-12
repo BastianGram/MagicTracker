@@ -1,13 +1,27 @@
-import { $, S, ui, esc, money, signed, cls, cur, unit, paidIn, val, cardImgUrl, save } from './state.js';
-import { backfillMissingImages } from './scryfall.js';
+import {
+  $,
+  S,
+  ui,
+  esc,
+  money,
+  signed,
+  cls,
+  cur,
+  unit,
+  paidIn,
+  val,
+  cardImgUrl,
+  save,
+} from "./state.js";
+import { backfillMissingImages } from "./scryfall.js";
 
 function formatRecord(s, includePct = false) {
   const w = s.wins || 0;
   const l = s.losses || 0;
   const d = s.draws || 0;
   const total = w + l + d;
-  if (!total) return '–';
-  const base = `${w}–${l}${d ? `–${d}` : ''}`;
+  if (!total) return "–";
+  const base = `${w}–${l}${d ? `–${d}` : ""}`;
   if (!includePct) return base;
   const pct = Math.round((w / total) * 100);
   return `${base} (${pct}%)`;
@@ -16,41 +30,42 @@ function formatRecord(s, includePct = false) {
 function recordClass(s) {
   const w = s.wins || 0;
   const l = s.losses || 0;
-  if (w > l) return 'pos';
-  if (l > w) return 'neg';
-  return '';
+  if (w > l) return "pos";
+  if (l > w) return "neg";
+  return "";
 }
 
 export function renderLandingHero(isSignedIn) {
-  let hero = $('#landingHero');
+  let hero = $("#landingHero");
   if (!hero) {
-    hero = document.createElement('section');
-    hero.id = 'landingHero';
-    hero.className = 'card';
-    hero.style.cssText = 'text-align:center;padding:44px 24px;margin:24px 0';
-    const host = document.querySelector('main') || document.body;
-    const header = host.querySelector('header');
-    if (header) header.insertAdjacentElement('afterend', hero);
+    hero = document.createElement("section");
+    hero.id = "landingHero";
+    hero.className = "card";
+    hero.style.cssText = "text-align:center;padding:44px 24px;margin:24px 0";
+    const host = document.querySelector("main") || document.body;
+    const header = host.querySelector("header");
+    if (header) header.insertAdjacentElement("afterend", hero);
     else host.prepend(hero);
   }
 
-  const showLanding = !isSignedIn && S.sessions.length === 0 && !ui.guestDismissed;
-  const nav = document.querySelector('header .tabs');
-  const rateNote = $('#rate');
+  const showLanding =
+    !isSignedIn && S.sessions.length === 0 && !ui.guestDismissed;
+  const nav = document.querySelector("header .tabs");
+  const rateNote = $("#rate");
 
   if (!showLanding) {
-    hero.style.display = 'none';
-    if (nav) nav.style.display = '';
-    if (rateNote) rateNote.style.display = '';
+    hero.style.display = "none";
+    if (nav) nav.style.display = "";
+    if (rateNote) rateNote.style.display = "";
     return false;
   }
 
-  hero.style.display = '';
-  if (nav) nav.style.display = 'none';
-  if (rateNote) rateNote.style.display = 'none';
-  $('#view-drafts').style.display = 'none';
-  $('#view-overview').style.display = 'none';
-  $('#view-cards').style.display = 'none';
+  hero.style.display = "";
+  if (nav) nav.style.display = "none";
+  if (rateNote) rateNote.style.display = "none";
+  $("#view-drafts").style.display = "none";
+  $("#view-overview").style.display = "none";
+  $("#view-cards").style.display = "none";
 
   hero.innerHTML = `
     <h2 style="font-size:24px;margin-bottom:10px">Track Your MTG Draft Value &amp; Win Rate</h2>
@@ -73,8 +88,8 @@ export function renderLandingHero(isSignedIn) {
 
 export function buildAllCards(groupIdentical = true) {
   const map = new Map();
-  S.sessions.forEach(s => {
-    s.cards.forEach(c => {
+  S.sessions.forEach((s) => {
+    s.cards.forEach((c) => {
       const u = unit(c);
       const key = groupIdentical
         ? `${c.id}|${c.foil ? 1 : 0}`
@@ -92,8 +107,8 @@ export function buildAllCards(groupIdentical = true) {
           qty: 0,
           unitPrice: u,
           totalPrice: 0,
-          latestDate: s.date || '',
-          drafts: []
+          latestDate: s.date || "",
+          drafts: [],
         });
       }
       const item = map.get(key);
@@ -104,8 +119,8 @@ export function buildAllCards(groupIdentical = true) {
       }
       if (!item.img && c.img) item.img = c.img;
       if (!item.img2 && c.img2) item.img2 = c.img2;
-      if ((s.date || '') > item.latestDate) item.latestDate = s.date || '';
-      const existingDraft = item.drafts.find(d => d.id === s.id);
+      if ((s.date || "") > item.latestDate) item.latestDate = s.date || "";
+      const existingDraft = item.drafts.find((d) => d.id === s.id);
       if (existingDraft) {
         existingDraft.qty += c.qty;
       } else {
@@ -117,34 +132,41 @@ export function buildAllCards(groupIdentical = true) {
 }
 
 export function renderDraftsView() {
-  let tv = 0, tp = 0, tc = 0, tw = 0, tl = 0, td = 0;
-  const rows = S.sessions.map(s => {
-    const v = val(s);
-    const pd = paidIn(s);
-    const d = v - pd;
-    tv += v;
-    tp += pd;
-    tc += s.cards.reduce((t, c) => t + c.qty, 0);
-    tw += s.wins || 0;
-    tl += s.losses || 0;
-    td += s.draws || 0;
-    return `<tr class="row ${s.id === S.active ? 'on' : ''}" data-act="open" data-id="${s.id}">
+  let tv = 0,
+    tp = 0,
+    tc = 0,
+    tw = 0,
+    tl = 0,
+    td = 0;
+  const rows = S.sessions
+    .map((s) => {
+      const v = val(s);
+      const pd = paidIn(s);
+      const d = v - pd;
+      tv += v;
+      tp += pd;
+      tc += s.cards.reduce((t, c) => t + c.qty, 0);
+      tw += s.wins || 0;
+      tl += s.losses || 0;
+      td += s.draws || 0;
+      return `<tr class="row ${s.id === S.active ? "on" : ""}" data-act="open" data-id="${s.id}">
       <td>${esc(s.name)}<br><small>${esc(s.date)}</small></td>
       <td class="${recordClass(s)}">${formatRecord(s)}</td>
       <td>${money(v)}</td>
       <td>${money(pd)}</td>
       <td class="${cls(d)}">${signed(d)}</td>
     </tr>`;
-  }).join('');
+    })
+    .join("");
 
   const allRec = formatRecord({ wins: tw, losses: tl, draws: td });
   const allRecCls = recordClass({ wins: tw, losses: tl });
 
-  $('#draftList').innerHTML = S.sessions.length
+  $("#draftList").innerHTML = S.sessions.length
     ? `<div class="wrap"><table>
         <tr><th>Draft</th><th>Record</th><th>Value</th><th>Paid</th><th>+/−</th></tr>
-        <tr class="row all-row ${S.active === 'ALL' ? 'on' : ''}" data-act="all">
-          <td><b>All Drafts Combined</b><br><small>${S.sessions.length} draft${S.sessions.length === 1 ? '' : 's'} · ${tc} cards</small></td>
+        <tr class="row all-row ${S.active === "ALL" ? "on" : ""}" data-act="all">
+          <td><b>All Drafts Combined</b><br><small>${S.sessions.length} draft${S.sessions.length === 1 ? "" : "s"} · ${tc} cards</small></td>
           <td class="${allRecCls}"><b>${allRec}</b></td>
           <td><b>${money(tv)}</b></td>
           <td><b>${money(tp)}</b></td>
@@ -154,27 +176,33 @@ export function renderDraftsView() {
       </table></div>`
     : `<div class="empty">No drafts yet. Create one to start entering cards.</div>`;
 
-  if (S.active === 'ALL') {
-    $('#addForm').style.display = 'none';
+  if (S.active === "ALL") {
+    $("#addForm").style.display = "none";
     if (!S.sessions.length) {
-      $('#sess').innerHTML = '';
+      $("#sess").innerHTML = "";
       return;
     }
-    const combined = buildAllCards(true).sort((a, b) => (b.totalPrice - a.totalPrice) || a.name.localeCompare(b.name));
+    const combined = buildAllCards(true).sort(
+      (a, b) => b.totalPrice - a.totalPrice || a.name.localeCompare(b.name),
+    );
     const d = tv - tp;
-    const body = combined.map(c => {
-      const draftNames = c.drafts.map(x => `${x.name}${x.qty > 1 ? ` (×${x.qty})` : ''}`).join(', ');
-      return `<tr>
-        <td>${esc(c.name)} <small>${esc(c.set)}${c.num ? ' #' + esc(c.num) : ''}</small>${c.foil ? '<span class="badge">Foil</span>' : ''}<br><small>${esc(draftNames)}</small></td>
+    const body = combined
+      .map((c) => {
+        const draftNames = c.drafts
+          .map((x) => `${x.name}${x.qty > 1 ? ` (×${x.qty})` : ""}`)
+          .join(", ");
+        return `<tr>
+        <td>${esc(c.name)} <small>${esc(c.set)}${c.num ? " #" + esc(c.num) : ""}</small>${c.foil ? '<span class="badge">Foil</span>' : ""}<br><small>${esc(draftNames)}</small></td>
         <td>${c.qty}</td>
-        <td>${c.unitPrice == null ? '–' : money(c.unitPrice)}</td>
-        <td>${c.unitPrice == null ? '–' : money(c.totalPrice)}</td>
+        <td>${c.unitPrice == null ? "–" : money(c.unitPrice)}</td>
+        <td>${c.unitPrice == null ? "–" : money(c.totalPrice)}</td>
       </tr>`;
-    }).join('');
+      })
+      .join("");
 
-    $('#sess').innerHTML = `<div class="card">
+    $("#sess").innerHTML = `<div class="card">
       <div class="section-head">
-        <h2>All Drafts Combined (${S.sessions.length} event${S.sessions.length === 1 ? '' : 's'})</h2>
+        <h2>All Drafts Combined (${S.sessions.length} event${S.sessions.length === 1 ? "" : "s"})</h2>
         <button data-act="refreshAll">Refresh all prices</button>
       </div>
       <div class="big ${cls(d)}">${signed(d)}</div>
@@ -185,18 +213,20 @@ export function renderDraftsView() {
         <span>Total Cards<b>${tc}</b></span>
         <span>Unique Cards<b>${combined.length}</b></span>
       </div>
-      <div class="wrap" style="margin-top:14px">${combined.length
-        ? `<table><tr><th>Card</th><th>Qty</th><th>Each</th><th>Total</th></tr>${body}</table>`
-        : `<div class="empty">No cards across any drafts yet.</div>`}</div>
+      <div class="wrap" style="margin-top:14px">${
+        combined.length
+          ? `<table><tr><th>Card</th><th>Qty</th><th>Each</th><th>Total</th></tr>${body}</table>`
+          : `<div class="empty">No cards across any drafts yet.</div>`
+      }</div>
       <div id="statusAll" class="err" style="margin-top:8px"></div>
     </div>`;
     return;
   }
 
   const s = cur();
-  $('#addForm').style.display = s ? '' : 'none';
+  $("#addForm").style.display = s ? "" : "none";
   if (!s) {
-    $('#sess').innerHTML = '';
+    $("#sess").innerHTML = "";
     return;
   }
 
@@ -204,25 +234,27 @@ export function renderDraftsView() {
   const pd = paidIn(s);
   const d = v - pd;
   const n = s.cards.reduce((t, c) => t + c.qty, 0);
-  const body = s.cards.map((c, i) => {
-    const u = unit(c);
-    return `<tr>
-      <td>${esc(c.name)} <small>${esc(c.set)}${c.num ? ' #' + esc(c.num) : ''}</small></td>
+  const body = s.cards
+    .map((c, i) => {
+      const u = unit(c);
+      return `<tr>
+      <td>${esc(c.name)} <small>${esc(c.set)}${c.num ? " #" + esc(c.num) : ""}</small></td>
       <td><input type="number" min="1" value="${c.qty}" data-act="qty" data-i="${i}" aria-label="Quantity"></td>
-      <td><input type="checkbox" ${c.foil ? 'checked' : ''} data-act="foil" data-i="${i}" aria-label="Foil"></td>
-      <td>${u == null ? '–' : money(u)}</td>
-      <td>${u == null ? '–' : money(u * c.qty)}</td>
+      <td><input type="checkbox" ${c.foil ? "checked" : ""} data-act="foil" data-i="${i}" aria-label="Foil"></td>
+      <td>${u == null ? "–" : money(u)}</td>
+      <td>${u == null ? "–" : money(u * c.qty)}</td>
       <td><button data-act="del" data-i="${i}" aria-label="Remove card">×</button></td>
     </tr>`;
-  }).join('');
+    })
+    .join("");
 
   const w = s.wins || 0;
   const l = s.losses || 0;
   const dr = s.draws || 0;
   const mTotal = w + l + dr;
-  const mPct = mTotal > 0 ? Math.round((w / mTotal) * 100) + '%' : '–';
+  const mPct = mTotal > 0 ? Math.round((w / mTotal) * 100) + "%" : "–";
 
-  $('#sess').innerHTML = `
+  $("#sess").innerHTML = `
     <div class="card">
       <div class="row-flex" style="margin-bottom:14px">
         <label>Name<input value="${esc(s.name)}" data-act="name"></label>
@@ -235,9 +267,11 @@ export function renderDraftsView() {
         <span>Paid<b>${money(pd)}</b></span>
         <span>Cards<b>${n}</b></span>
       </div>
-      <div class="wrap" style="margin-top:14px">${s.cards.length
-        ? `<table><tr><th>Card</th><th>Qty</th><th>Foil</th><th>Each</th><th>Total</th><th></th></tr>${body}</table>`
-        : `<div class="empty">No cards yet. Paste your picks below.</div>`}</div>
+      <div class="wrap" style="margin-top:14px">${
+        s.cards.length
+          ? `<table><tr><th>Card</th><th>Qty</th><th>Foil</th><th>Each</th><th>Total</th><th></th></tr>${body}</table>`
+          : `<div class="empty">No cards yet. Paste your picks below.</div>`
+      }</div>
       <div class="row-flex" style="margin-top:14px">
         <button data-act="refresh">Refresh prices</button>
         <button data-act="delsess">Delete draft</button>
@@ -263,86 +297,115 @@ export function renderDraftsView() {
     </div>
   `;
 
-  $('#sess').querySelectorAll('[data-rec]').forEach(inp => {
-    const updateRec = () => {
-      const field = inp.dataset.rec;
-      s[field] = Math.max(0, parseInt(inp.value, 10) || 0);
-      save();
+  $("#sess")
+    .querySelectorAll("[data-rec]")
+    .forEach((inp) => {
+      const updateRec = () => {
+        const field = inp.dataset.rec;
+        s[field] = Math.max(0, parseInt(inp.value, 10) || 0);
+        save();
 
-      const nw = s.wins || 0;
-      const nl = s.losses || 0;
-      const nd = s.draws || 0;
-      const nm = nw + nl + nd;
-      const rc = recordClass(s);
+        const nw = s.wins || 0;
+        const nl = s.losses || 0;
+        const nd = s.draws || 0;
+        const nm = nw + nl + nd;
+        const rc = recordClass(s);
 
-      const badge = $('#recSummaryBadge');
-      const stText = $('#recStatText');
-      const stPct = $('#recStatPct');
-      const stTot = $('#recStatTotal');
-      if (badge) { badge.className = rc; badge.textContent = formatRecord(s, true); }
-      if (stText) { stText.className = rc; stText.textContent = formatRecord(s); }
-      if (stPct) { stPct.className = rc; stPct.textContent = nm > 0 ? Math.round((nw / nm) * 100) + '%' : '–'; }
-      if (stTot) { stTot.textContent = nm; }
+        const badge = $("#recSummaryBadge");
+        const stText = $("#recStatText");
+        const stPct = $("#recStatPct");
+        const stTot = $("#recStatTotal");
+        if (badge) {
+          badge.className = rc;
+          badge.textContent = formatRecord(s, true);
+        }
+        if (stText) {
+          stText.className = rc;
+          stText.textContent = formatRecord(s);
+        }
+        if (stPct) {
+          stPct.className = rc;
+          stPct.textContent = nm > 0 ? Math.round((nw / nm) * 100) + "%" : "–";
+        }
+        if (stTot) {
+          stTot.textContent = nm;
+        }
 
-      const sideCell = document.querySelector(`#draftList tr[data-id="${s.id}"] td:nth-child(2)`);
-      if (sideCell) {
-        sideCell.className = rc;
-        sideCell.textContent = formatRecord(s);
-      }
-    };
-    inp.addEventListener('input', updateRec);
-    inp.addEventListener('change', updateRec);
-  });
+        const sideCell = document.querySelector(
+          `#draftList tr[data-id="${s.id}"] td:nth-child(2)`,
+        );
+        if (sideCell) {
+          sideCell.className = rc;
+          sideCell.textContent = formatRecord(s);
+        }
+      };
+      inp.addEventListener("input", updateRec);
+      inp.addEventListener("change", updateRec);
+    });
 }
 
 export function renderOverview() {
-  document.querySelectorAll('[data-act="chartMode"]').forEach(b => b.classList.toggle('active', b.dataset.mode === S.chartMode));
+  document
+    .querySelectorAll('[data-act="chartMode"]')
+    .forEach((b) =>
+      b.classList.toggle("active", b.dataset.mode === S.chartMode),
+    );
 
-  const viewMode = S.overviewView || 'value';
-  const summaryEl = $('#overviewSummary');
+  const viewMode = S.overviewView || "value";
+  const summaryEl = $("#overviewSummary");
 
-  let modeBar = $('#overviewModeBar');
+  let modeBar = $("#overviewModeBar");
   if (!modeBar && summaryEl?.parentElement) {
-    modeBar = document.createElement('div');
-    modeBar.id = 'overviewModeBar';
-    modeBar.style.cssText = 'display:flex;justify-content:flex-end;margin-bottom:14px';
+    modeBar = document.createElement("div");
+    modeBar.id = "overviewModeBar";
+    modeBar.style.cssText =
+      "display:flex;justify-content:flex-end;margin-bottom:14px";
     modeBar.innerHTML = `<button type="button" id="overviewToggleBtn"></button>`;
     summaryEl.parentElement.insertBefore(modeBar, summaryEl);
 
-    $('#overviewToggleBtn').addEventListener('click', () => {
-      S.overviewView = (S.overviewView || 'value') === 'value' ? 'performance' : 'value';
+    $("#overviewToggleBtn").addEventListener("click", () => {
+      S.overviewView =
+        (S.overviewView || "value") === "value" ? "performance" : "value";
       save(true);
       renderOverview();
     });
   }
-  const toggleBtn = $('#overviewToggleBtn');
+  const toggleBtn = $("#overviewToggleBtn");
   if (toggleBtn) {
-    toggleBtn.textContent = viewMode === 'value' ? 'Performance' : 'Value';
+    toggleBtn.textContent = viewMode === "value" ? "Performance" : "Value";
   }
 
-  let wrCard = $('#winrateOverview');
-  if (!wrCard && $('#chartWrap')?.parentElement) {
-    wrCard = document.createElement('div');
-    wrCard.id = 'winrateOverview';
-    wrCard.className = 'card';
-    wrCard.style.marginTop = '16px';
-    $('#chartWrap').parentElement.insertAdjacentElement('afterend', wrCard);
+  let wrCard = $("#winrateOverview");
+  if (!wrCard && $("#chartWrap")?.parentElement) {
+    wrCard = document.createElement("div");
+    wrCard.id = "winrateOverview";
+    wrCard.className = "card";
+    wrCard.style.marginTop = "16px";
+    $("#chartWrap").parentElement.insertAdjacentElement("afterend", wrCard);
   }
-  if (wrCard) wrCard.style.display = viewMode === 'performance' ? '' : 'none';
+  if (wrCard) wrCard.style.display = viewMode === "performance" ? "" : "none";
 
   if (!S.sessions.length) {
-    summaryEl.innerHTML = '';
-    $('#chartWrap').innerHTML = `<div class="empty">Add some drafts to see your stats over time.</div>`;
-    $('#bestEvents').innerHTML = `<div class="empty">No events yet.</div>`;
-    $('#worstEvents').innerHTML = `<div class="empty">No events yet.</div>`;
-    if (wrCard) wrCard.innerHTML = '';
+    summaryEl.innerHTML = "";
+    $("#chartWrap").innerHTML =
+      `<div class="empty">Add some drafts to see your stats over time.</div>`;
+    $("#bestEvents").innerHTML = `<div class="empty">No events yet.</div>`;
+    $("#worstEvents").innerHTML = `<div class="empty">No events yet.</div>`;
+    if (wrCard) wrCard.innerHTML = "";
     return;
   }
 
-  const chrono = [...S.sessions].sort((a, b) => (a.date || '').localeCompare(b.date || '') || a.id.localeCompare(b.id));
-  let cumPaid = 0, cumVal = 0, totW = 0, totL = 0, totD = 0;
+  const chrono = [...S.sessions].sort(
+    (a, b) =>
+      (a.date || "").localeCompare(b.date || "") || a.id.localeCompare(b.id),
+  );
+  let cumPaid = 0,
+    cumVal = 0,
+    totW = 0,
+    totL = 0,
+    totD = 0;
 
-  const points = chrono.map(s => {
+  const points = chrono.map((s) => {
     const p = paidIn(s);
     const v = val(s);
     const w = s.wins || 0;
@@ -363,24 +426,27 @@ export function renderOverview() {
     return {
       id: s.id,
       name: s.name,
-      date: s.date || 'No date',
-      paid: S.chartMode === 'cumulative' ? cumPaid : p,
-      val: S.chartMode === 'cumulative' ? cumVal : v,
+      date: s.date || "No date",
+      paid: S.chartMode === "cumulative" ? cumPaid : p,
+      val: S.chartMode === "cumulative" ? cumVal : v,
       net: v - p,
       rec: formatRecord(s, true),
-      cumRec: `${totW}–${totL}${totD ? `–${totD}` : ''}`,
+      cumRec: `${totW}–${totL}${totD ? `–${totD}` : ""}`,
       matches: m,
-      winPct: S.chartMode === 'cumulative' ? cumPct : draftPct,
-      draftWinPct: draftPct
+      winPct: S.chartMode === "cumulative" ? cumPct : draftPct,
+      draftWinPct: draftPct,
     };
   });
 
   const totMatches = totW + totL + totD;
-  const overallWinRate = totMatches > 0 ? ((totW / totMatches) * 100).toFixed(1) + '%' : '–';
-  const overallRecStr = totMatches > 0 ? `${totW}–${totL}${totD ? `–${totD}` : ''}` : '–';
-  const winRateCls = totMatches === 0 ? '' : totW > totL ? 'pos' : totL > totW ? 'neg' : '';
+  const overallWinRate =
+    totMatches > 0 ? ((totW / totMatches) * 100).toFixed(1) + "%" : "–";
+  const overallRecStr =
+    totMatches > 0 ? `${totW}–${totL}${totD ? `–${totD}` : ""}` : "–";
+  const winRateCls =
+    totMatches === 0 ? "" : totW > totL ? "pos" : totL > totW ? "neg" : "";
 
-  const rankedEvents = S.sessions.map(s => {
+  const rankedEvents = S.sessions.map((s) => {
     const v = val(s);
     const p = paidIn(s);
     const w = s.wins || 0;
@@ -399,15 +465,18 @@ export function renderOverview() {
       matches: m,
       winPct: m > 0 ? (w / m) * 100 : -1,
       rec: formatRecord(s, true),
-      recCls: recordClass(s)
+      recCls: recordClass(s),
     };
   });
 
-  if (viewMode === 'performance') {
-    const playedEvents = rankedEvents.filter(e => e.matches > 0);
-    const winningDrafts = playedEvents.filter(e => e.wins > e.losses).length;
-    const trophies = playedEvents.filter(e => e.losses === 0 && e.wins >= 3).length;
-    const avgWins = playedEvents.length > 0 ? (totW / playedEvents.length).toFixed(1) : '–';
+  if (viewMode === "performance") {
+    const playedEvents = rankedEvents.filter((e) => e.matches > 0);
+    const winningDrafts = playedEvents.filter((e) => e.wins > e.losses).length;
+    const trophies = playedEvents.filter(
+      (e) => e.losses === 0 && e.wins >= 3,
+    ).length;
+    const avgWins =
+      playedEvents.length > 0 ? (totW / playedEvents.length).toFixed(1) : "–";
 
     summaryEl.innerHTML = `
       <span>Overall Record<b class="${winRateCls}">${overallRecStr}</b></span>
@@ -417,114 +486,148 @@ export function renderOverview() {
       <span>Undefeated (3–0+)<b>${trophies}</b></span>
     `;
 
-    const perfPoints = points.filter(p => p.winPct !== null);
+    const perfPoints = points.filter((p) => p.winPct !== null);
     if (!perfPoints.length) {
-      $('#chartWrap').innerHTML = `<div class="empty">Enter wins and losses on a draft to chart your win rate over time.</div>`;
+      $("#chartWrap").innerHTML =
+        `<div class="empty">Enter wins and losses on a draft to chart your win rate over time.</div>`;
     } else {
-      const W = 760, H = 250, padL = 54, padR = 20, padT = 18, padB = 34;
+      const W = 760,
+        H = 250,
+        padL = 54,
+        padR = 20,
+        padT = 18,
+        padB = 34;
       const plotW = W - padL - padR;
       const plotH = H - padT - padB;
-      const xAt = i => perfPoints.length === 1 ? padL + plotW / 2 : padL + (i / (perfPoints.length - 1)) * plotW;
-      const yAt = pct => padT + plotH - (pct / 100) * plotH;
+      const xAt = (i) =>
+        perfPoints.length === 1
+          ? padL + plotW / 2
+          : padL + (i / (perfPoints.length - 1)) * plotW;
+      const yAt = (pct) => padT + plotH - (pct / 100) * plotH;
 
-      const gridLines = [0, 25, 50, 75, 100].map(pct => {
-        const y = yAt(pct);
-        const isFifty = pct === 50;
-        return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="${isFifty ? 'var(--mut)' : 'var(--bd)'}" stroke-dasharray="${pct === 0 ? '' : '3,3'}" opacity="${isFifty ? '0.65' : '1'}"/>
+      const gridLines = [0, 25, 50, 75, 100]
+        .map((pct) => {
+          const y = yAt(pct);
+          const isFifty = pct === 50;
+          return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="${isFifty ? "var(--mut)" : "var(--bd)"}" stroke-dasharray="${pct === 0 ? "" : "3,3"}" opacity="${isFifty ? "0.65" : "1"}"/>
           <text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="var(--mut)" font-size="11">${pct}%</text>`;
-      }).join('');
+        })
+        .join("");
 
-      const wrCoords = perfPoints.map((p, i) => `${xAt(i).toFixed(1)},${yAt(p.winPct).toFixed(1)}`).join(' ');
-      const areaCoords = perfPoints.length > 1
-        ? `${xAt(0).toFixed(1)},${yAt(0).toFixed(1)} ${wrCoords} ${xAt(perfPoints.length - 1).toFixed(1)},${yAt(0).toFixed(1)}`
-        : '';
+      const wrCoords = perfPoints
+        .map((p, i) => `${xAt(i).toFixed(1)},${yAt(p.winPct).toFixed(1)}`)
+        .join(" ");
+      const areaCoords =
+        perfPoints.length > 1
+          ? `${xAt(0).toFixed(1)},${yAt(0).toFixed(1)} ${wrCoords} ${xAt(perfPoints.length - 1).toFixed(1)},${yAt(0).toFixed(1)}`
+          : "";
 
       const step = Math.max(1, Math.ceil(perfPoints.length / 6));
-      const xLabels = perfPoints.map((p, i) => {
-        if (i % step !== 0 && i !== perfPoints.length - 1) return '';
-        return `<text x="${xAt(i).toFixed(1)}" y="${H - 10}" text-anchor="middle" fill="var(--mut)" font-size="11">${esc(p.date)}</text>`;
-      }).join('');
+      const xLabels = perfPoints
+        .map((p, i) => {
+          if (i % step !== 0 && i !== perfPoints.length - 1) return "";
+          return `<text x="${xAt(i).toFixed(1)}" y="${H - 10}" text-anchor="middle" fill="var(--mut)" font-size="11">${esc(p.date)}</text>`;
+        })
+        .join("");
 
-      const dots = perfPoints.map((p, i) => {
-        const cx = xAt(i).toFixed(1);
-        const cy = yAt(p.winPct).toFixed(1);
-        return `<g class="chart-pt" data-idx="${i}" style="cursor:pointer">
+      const dots = perfPoints
+        .map((p, i) => {
+          const cx = xAt(i).toFixed(1);
+          const cy = yAt(p.winPct).toFixed(1);
+          return `<g class="chart-pt" data-idx="${i}" style="cursor:pointer">
           <circle cx="${cx}" cy="${cy}" r="5" fill="var(--acc)"/>
           <rect x="${(xAt(i) - 18).toFixed(1)}" y="${padT}" width="36" height="${plotH}" fill="transparent"/>
         </g>`;
-      }).join('');
+        })
+        .join("");
 
-      $('#chartWrap').innerHTML = `
+      $("#chartWrap").innerHTML = `
         <div id="chartTip" class="chart-tip"></div>
         <svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Match win rate over time">
           ${gridLines}
-          ${areaCoords ? `<polygon points="${areaCoords}" fill="var(--acc)" opacity="0.10"/>` : ''}
-          ${perfPoints.length > 1 ? `<polyline fill="none" stroke="var(--acc)" stroke-width="2.5" points="${wrCoords}"/>` : ''}
+          ${areaCoords ? `<polygon points="${areaCoords}" fill="var(--acc)" opacity="0.10"/>` : ""}
+          ${perfPoints.length > 1 ? `<polyline fill="none" stroke="var(--acc)" stroke-width="2.5" points="${wrCoords}"/>` : ""}
           ${xLabels}
           ${dots}
         </svg>
         <div class="chart-legend">
-          <span><i class="legend-dot" style="background:var(--acc)"></i>Match Win Rate (${S.chartMode === 'cumulative' ? 'Cumulative' : 'Per Draft'})</span>
+          <span><i class="legend-dot" style="background:var(--acc)"></i>Match Win Rate (${S.chartMode === "cumulative" ? "Cumulative" : "Per Draft"})</span>
           <span><i class="legend-dot" style="background:var(--mut)"></i>50% Break-Even Line</span>
         </div>
       `;
 
-      const tip = $('#chartTip');
-      $('#chartWrap').querySelectorAll('.chart-pt').forEach(el => {
-        const show = () => {
-          const p = perfPoints[+el.dataset.idx];
-          const wrCls = p.winPct > 50 ? 'pos' : p.winPct < 50 ? 'neg' : '';
-          tip.innerHTML = `<b>${esc(p.name)}</b> <small>(${esc(p.date)})</small><br>
+      const tip = $("#chartTip");
+      $("#chartWrap")
+        .querySelectorAll(".chart-pt")
+        .forEach((el) => {
+          const show = () => {
+            const p = perfPoints[+el.dataset.idx];
+            const wrCls = p.winPct > 50 ? "pos" : p.winPct < 50 ? "neg" : "";
+            tip.innerHTML = `<b>${esc(p.name)}</b> <small>(${esc(p.date)})</small><br>
             Draft Record: <b>${esc(p.rec)}</b><br>
-            ${S.chartMode === 'cumulative' ? `Running Record: <b>${esc(p.cumRec)}</b><br>` : ''}
+            ${S.chartMode === "cumulative" ? `Running Record: <b>${esc(p.cumRec)}</b><br>` : ""}
             Win Rate: <b class="${wrCls}">${p.winPct.toFixed(1)}%</b>`;
-          tip.style.display = 'block';
-          const pct = +el.dataset.idx / Math.max(1, perfPoints.length - 1);
-          tip.style.left = pct > 0.65 ? 'auto' : Math.max(8, pct * 75) + '%';
-          tip.style.right = pct > 0.65 ? '8px' : 'auto';
-          tip.style.top = '8px';
-        };
-        el.addEventListener('mouseenter', show);
-        el.addEventListener('click', () => {
-          S.active = perfPoints[+el.dataset.idx].id;
-          S.tab = 'drafts';
-          document.dispatchEvent(new CustomEvent('dvt:rerender'));
+            tip.style.display = "block";
+            const pct = +el.dataset.idx / Math.max(1, perfPoints.length - 1);
+            tip.style.left = pct > 0.65 ? "auto" : Math.max(8, pct * 75) + "%";
+            tip.style.right = pct > 0.65 ? "8px" : "auto";
+            tip.style.top = "8px";
+          };
+          el.addEventListener("mouseenter", show);
+          el.addEventListener("click", () => {
+            S.active = perfPoints[+el.dataset.idx].id;
+            S.tab = "drafts";
+            document.dispatchEvent(new CustomEvent("dvt:rerender"));
+          });
         });
+      $("#chartWrap").addEventListener("mouseleave", () => {
+        tip.style.display = "none";
       });
-      $('#chartWrap').addEventListener('mouseleave', () => { tip.style.display = 'none'; });
     }
 
     const bestPerf = [...playedEvents]
-      .sort((a, b) => (b.winPct - a.winPct) || (b.wins - a.wins) || (b.net - a.net))
+      .sort((a, b) => b.winPct - a.winPct || b.wins - a.wins || b.net - a.net)
       .slice(0, 5);
     const worstPerf = [...playedEvents]
-      .sort((a, b) => (a.winPct - b.winPct) || (a.wins - b.wins) || (a.net - b.net))
+      .sort((a, b) => a.winPct - b.winPct || a.wins - b.wins || a.net - b.net)
       .slice(0, 5);
 
-    const perfEventTable = list => list.length
-      ? `<div class="wrap"><table>
+    const perfEventTable = (list) =>
+      list.length
+        ? `<div class="wrap"><table>
           <tr><th>Event</th><th>Record</th><th>Win %</th><th>Net +/−</th></tr>
-          ${list.map((e, idx) => `<tr class="row" data-act="openDraftFromOverview" data-id="${e.id}">
+          ${list
+            .map(
+              (
+                e,
+                idx,
+              ) => `<tr class="row" data-act="openDraftFromOverview" data-id="${e.id}">
             <td><span class="rank-num">${idx + 1}.</span>${esc(e.name)}<br><small style="padding-left:22px">${esc(e.date)}</small></td>
             <td class="${e.recCls}"><b>${e.wins}–${e.losses}</b></td>
             <td class="${e.recCls}"><b>${Math.round(e.winPct)}%</b></td>
             <td class="${cls(e.net)}">${signed(e.net)}</td>
-          </tr>`).join('')}
+          </tr>`,
+            )
+            .join("")}
         </table></div>`
-      : `<div class="empty">No recorded matches yet.</div>`;
+        : `<div class="empty">No recorded matches yet.</div>`;
 
-    $('#bestEvents').innerHTML = perfEventTable(bestPerf);
-    $('#worstEvents').innerHTML = perfEventTable(worstPerf);
+    $("#bestEvents").innerHTML = perfEventTable(bestPerf);
+    $("#worstEvents").innerHTML = perfEventTable(worstPerf);
 
     if (wrCard) {
       const perDraftRows = [...S.sessions]
-        .sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.id.localeCompare(a.id))
-        .map(s => {
+        .sort(
+          (a, b) =>
+            (b.date || "").localeCompare(a.date || "") ||
+            b.id.localeCompare(a.id),
+        )
+        .map((s) => {
           const w = s.wins || 0;
           const l = s.losses || 0;
           const d = s.draws || 0;
           const m = w + l + d;
-          const pct = m > 0 ? ((w / m) * 100).toFixed(0) + '%' : '–';
+          const pct = m > 0 ? ((w / m) * 100).toFixed(0) + "%" : "–";
           const net = val(s) - paidIn(s);
           return `<tr class="row" data-act="openDraftFromOverview" data-id="${s.id}">
             <td>${esc(s.name)}<br><small>${esc(s.date)}</small></td>
@@ -532,7 +635,8 @@ export function renderOverview() {
             <td class="${recordClass(s)}">${pct}</td>
             <td class="${cls(net)}">${signed(net)}</td>
           </tr>`;
-        }).join('');
+        })
+        .join("");
 
       wrCard.innerHTML = `
         <div class="section-head">
@@ -549,7 +653,7 @@ export function renderOverview() {
   }
 
   const netTotal = cumVal - cumPaid;
-  const roi = cumPaid > 0 ? ((cumVal / cumPaid) * 100).toFixed(0) + '%' : '–';
+  const roi = cumPaid > 0 ? ((cumVal / cumPaid) * 100).toFixed(0) + "%" : "–";
 
   summaryEl.innerHTML = `
     <span>Total Card Value<b>${money(cumVal)}</b></span>
@@ -558,187 +662,244 @@ export function renderOverview() {
     <span>Value Recovery<b>${roi}</b></span>
   `;
 
-  const W = 760, H = 250, padL = 68, padR = 20, padT = 18, padB = 34;
+  const W = 760,
+    H = 250,
+    padL = 68,
+    padR = 20,
+    padT = 18,
+    padB = 34;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
-  const maxY = Math.max(10, ...points.flatMap(p => [p.paid, p.val])) * 1.12;
-  const xAt = i => points.length === 1 ? padL + plotW / 2 : padL + (i / (points.length - 1)) * plotW;
-  const yAt = v => padT + plotH - (v / maxY) * plotH;
+  const maxY = Math.max(10, ...points.flatMap((p) => [p.paid, p.val])) * 1.12;
+  const xAt = (i) =>
+    points.length === 1
+      ? padL + plotW / 2
+      : padL + (i / (points.length - 1)) * plotW;
+  const yAt = (v) => padT + plotH - (v / maxY) * plotH;
 
-  const gridLines = [0, 0.25, 0.5, 0.75, 1].map(t => {
-    const yVal = maxY * t;
-    const y = yAt(yVal);
-    return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="var(--bd)" stroke-dasharray="${t === 0 ? '' : '3,3'}"/>
+  const gridLines = [0, 0.25, 0.5, 0.75, 1]
+    .map((t) => {
+      const yVal = maxY * t;
+      const y = yAt(yVal);
+      return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="var(--bd)" stroke-dasharray="${t === 0 ? "" : "3,3"}"/>
       <text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="var(--mut)" font-size="11">${esc(money(yVal))}</text>`;
-  }).join('');
+    })
+    .join("");
 
-  const valCoords = points.map((p, i) => `${xAt(i).toFixed(1)},${yAt(p.val).toFixed(1)}`).join(' ');
-  const paidCoords = points.map((p, i) => `${xAt(i).toFixed(1)},${yAt(p.paid).toFixed(1)}`).join(' ');
-  const areaCoords = points.length > 1
-    ? `${xAt(0).toFixed(1)},${yAt(0).toFixed(1)} ${valCoords} ${xAt(points.length - 1).toFixed(1)},${yAt(0).toFixed(1)}`
-    : '';
+  const valCoords = points
+    .map((p, i) => `${xAt(i).toFixed(1)},${yAt(p.val).toFixed(1)}`)
+    .join(" ");
+  const paidCoords = points
+    .map((p, i) => `${xAt(i).toFixed(1)},${yAt(p.paid).toFixed(1)}`)
+    .join(" ");
+  const areaCoords =
+    points.length > 1
+      ? `${xAt(0).toFixed(1)},${yAt(0).toFixed(1)} ${valCoords} ${xAt(points.length - 1).toFixed(1)},${yAt(0).toFixed(1)}`
+      : "";
 
   const step = Math.max(1, Math.ceil(points.length / 6));
-  const xLabels = points.map((p, i) => {
-    if (i % step !== 0 && i !== points.length - 1) return '';
-    return `<text x="${xAt(i).toFixed(1)}" y="${H - 10}" text-anchor="middle" fill="var(--mut)" font-size="11">${esc(p.date)}</text>`;
-  }).join('');
+  const xLabels = points
+    .map((p, i) => {
+      if (i % step !== 0 && i !== points.length - 1) return "";
+      return `<text x="${xAt(i).toFixed(1)}" y="${H - 10}" text-anchor="middle" fill="var(--mut)" font-size="11">${esc(p.date)}</text>`;
+    })
+    .join("");
 
-  const dots = points.map((p, i) => {
-    const cx = xAt(i).toFixed(1);
-    return `<g class="chart-pt" data-idx="${i}" style="cursor:pointer">
+  const dots = points
+    .map((p, i) => {
+      const cx = xAt(i).toFixed(1);
+      return `<g class="chart-pt" data-idx="${i}" style="cursor:pointer">
       <circle cx="${cx}" cy="${yAt(p.paid).toFixed(1)}" r="4.5" fill="var(--spend)"/>
       <circle cx="${cx}" cy="${yAt(p.val).toFixed(1)}" r="4.5" fill="var(--acc)"/>
       <rect x="${(xAt(i) - 18).toFixed(1)}" y="${padT}" width="36" height="${plotH}" fill="transparent"/>
     </g>`;
-  }).join('');
+    })
+    .join("");
 
-  $('#chartWrap').innerHTML = `
+  $("#chartWrap").innerHTML = `
     <div id="chartTip" class="chart-tip"></div>
     <svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Money spent versus card value over time">
       ${gridLines}
-      ${areaCoords ? `<polygon points="${areaCoords}" fill="var(--acc)" opacity="0.10"/>` : ''}
-      ${points.length > 1 ? `<polyline fill="none" stroke="var(--spend)" stroke-width="2.5" points="${paidCoords}"/>` : ''}
-      ${points.length > 1 ? `<polyline fill="none" stroke="var(--acc)" stroke-width="2.5" points="${valCoords}"/>` : ''}
+      ${areaCoords ? `<polygon points="${areaCoords}" fill="var(--acc)" opacity="0.10"/>` : ""}
+      ${points.length > 1 ? `<polyline fill="none" stroke="var(--spend)" stroke-width="2.5" points="${paidCoords}"/>` : ""}
+      ${points.length > 1 ? `<polyline fill="none" stroke="var(--acc)" stroke-width="2.5" points="${valCoords}"/>` : ""}
       ${xLabels}
       ${dots}
     </svg>
     <div class="chart-legend">
-      <span><i class="legend-dot" style="background:var(--acc)"></i>Card Value (${S.chartMode === 'cumulative' ? 'Cumulative' : 'Per Draft'})</span>
-      <span><i class="legend-dot" style="background:var(--spend)"></i>Money Spent (${S.chartMode === 'cumulative' ? 'Cumulative' : 'Per Draft'})</span>
+      <span><i class="legend-dot" style="background:var(--acc)"></i>Card Value (${S.chartMode === "cumulative" ? "Cumulative" : "Per Draft"})</span>
+      <span><i class="legend-dot" style="background:var(--spend)"></i>Money Spent (${S.chartMode === "cumulative" ? "Cumulative" : "Per Draft"})</span>
     </div>
   `;
 
-  const tip = $('#chartTip');
-  $('#chartWrap').querySelectorAll('.chart-pt').forEach(el => {
-    const show = () => {
-      const p = points[+el.dataset.idx];
-      const diff = p.val - p.paid;
-      tip.innerHTML = `<b>${esc(p.name)}</b> <small>(${esc(p.date)})</small><br>
+  const tip = $("#chartTip");
+  $("#chartWrap")
+    .querySelectorAll(".chart-pt")
+    .forEach((el) => {
+      const show = () => {
+        const p = points[+el.dataset.idx];
+        const diff = p.val - p.paid;
+        tip.innerHTML = `<b>${esc(p.name)}</b> <small>(${esc(p.date)})</small><br>
         Card Value: <b>${money(p.val)}</b><br>
         Money Spent: <b>${money(p.paid)}</b><br>
         Difference: <b class="${cls(diff)}">${signed(diff)}</b>`;
-      tip.style.display = 'block';
-      const pct = +el.dataset.idx / Math.max(1, points.length - 1);
-      tip.style.left = pct > 0.65 ? 'auto' : Math.max(8, pct * 75) + '%';
-      tip.style.right = pct > 0.65 ? '8px' : 'auto';
-      tip.style.top = '8px';
-    };
-    el.addEventListener('mouseenter', show);
-    el.addEventListener('click', () => {
-      S.active = points[+el.dataset.idx].id;
-      S.tab = 'drafts';
-      document.dispatchEvent(new CustomEvent('dvt:rerender'));
+        tip.style.display = "block";
+        const pct = +el.dataset.idx / Math.max(1, points.length - 1);
+        tip.style.left = pct > 0.65 ? "auto" : Math.max(8, pct * 75) + "%";
+        tip.style.right = pct > 0.65 ? "8px" : "auto";
+        tip.style.top = "8px";
+      };
+      el.addEventListener("mouseenter", show);
+      el.addEventListener("click", () => {
+        S.active = points[+el.dataset.idx].id;
+        S.tab = "drafts";
+        document.dispatchEvent(new CustomEvent("dvt:rerender"));
+      });
     });
+  $("#chartWrap").addEventListener("mouseleave", () => {
+    tip.style.display = "none";
   });
-  $('#chartWrap').addEventListener('mouseleave', () => { tip.style.display = 'none'; });
 
   const best = [...rankedEvents].sort((a, b) => b.net - a.net).slice(0, 5);
   const worst = [...rankedEvents].sort((a, b) => a.net - b.net).slice(0, 5);
 
-  const eventTable = list => `<div class="wrap"><table>
+  const eventTable = (list) => `<div class="wrap"><table>
     <tr><th>Event</th><th>Value</th><th>Paid</th><th>+/−</th></tr>
-    ${list.map((e, idx) => `<tr class="row" data-act="openDraftFromOverview" data-id="${e.id}">
+    ${list
+      .map(
+        (
+          e,
+          idx,
+        ) => `<tr class="row" data-act="openDraftFromOverview" data-id="${e.id}">
       <td><span class="rank-num">${idx + 1}.</span>${esc(e.name)}<br><small style="padding-left:22px">${esc(e.date)}</small></td>
       <td>${money(e.val)}</td>
       <td>${money(e.paid)}</td>
       <td class="${cls(e.net)}"><b>${signed(e.net)}</b></td>
-    </tr>`).join('')}
+    </tr>`,
+      )
+      .join("")}
   </table></div>`;
 
-  $('#bestEvents').innerHTML = eventTable(best);
-  $('#worstEvents').innerHTML = eventTable(worst);
+  $("#bestEvents").innerHTML = eventTable(best);
+  $("#worstEvents").innerHTML = eventTable(worst);
 }
 
 export function renderCardsView(renderFn) {
-  const filterSel = $('#cardFilter');
+  const filterSel = $("#cardFilter");
   const prevFilter = ui.filter;
-  const draftOpts = S.sessions.map(s => `<option value="draft:${esc(s.id)}">Draft: ${esc(s.name)} (${esc(s.date)})</option>`).join('');
+  const draftOpts = S.sessions
+    .map(
+      (s) =>
+        `<option value="draft:${esc(s.id)}">Draft: ${esc(s.name)} (${esc(s.date)})</option>`,
+    )
+    .join("");
   filterSel.innerHTML = `
     <option value="all">All finishes &amp; drafts</option>
     <option value="foil">Foil only</option>
     <option value="nonfoil">Non-foil only</option>
     ${draftOpts}
   `;
-  if ([...filterSel.options].some(o => o.value === prevFilter)) {
+  if ([...filterSel.options].some((o) => o.value === prevFilter)) {
     filterSel.value = prevFilter;
   } else {
-    ui.filter = 'all';
-    filterSel.value = 'all';
+    ui.filter = "all";
+    filterSel.value = "all";
   }
 
-  $('#cardSearch').value = ui.search;
-  $('#cardSort').value = ui.sort;
-  $('#cardGroup').checked = ui.group;
+  $("#cardSearch").value = ui.search;
+  $("#cardSort").value = ui.sort;
+  $("#cardGroup").checked = ui.group;
 
-  const missingCount = S.sessions.flatMap(s => s.cards).filter(c => c.id && !c.img).length;
-  const cacheBtn = $('#cacheImgsBtn');
-  if (cacheBtn) cacheBtn.style.display = missingCount > 0 ? '' : 'none';
+  const missingCount = S.sessions
+    .flatMap((s) => s.cards)
+    .filter((c) => c.id && !c.img).length;
+  const cacheBtn = $("#cacheImgsBtn");
+  if (cacheBtn) cacheBtn.style.display = missingCount > 0 ? "" : "none";
 
   const allItems = buildAllCards(ui.group);
   const totalCopies = allItems.reduce((t, c) => t + c.qty, 0);
-  const uniquePrintings = new Set(allItems.map(c => `${c.id}|${c.foil ? 1 : 0}`)).size;
+  const uniquePrintings = new Set(
+    allItems.map((c) => `${c.id}|${c.foil ? 1 : 0}`),
+  ).size;
   const totalValue = allItems.reduce((t, c) => t + c.totalPrice, 0);
 
-  $('#cardsStats').innerHTML = `
+  $("#cardsStats").innerHTML = `
     <span>Total Cards<b>${totalCopies}</b></span>
     <span>Unique Cards<b>${uniquePrintings}</b></span>
     <span>Collection Value<b>${money(totalValue)}</b></span>
   `;
 
   const q = ui.search.trim().toLowerCase();
-  let filtered = allItems.filter(c => {
-    if (ui.filter === 'foil' && !c.foil) return false;
-    if (ui.filter === 'nonfoil' && c.foil) return false;
-    if (ui.filter.startsWith('draft:')) {
+  let filtered = allItems.filter((c) => {
+    if (ui.filter === "foil" && !c.foil) return false;
+    if (ui.filter === "nonfoil" && c.foil) return false;
+    if (ui.filter.startsWith("draft:")) {
       const did = ui.filter.slice(6);
-      if (!c.drafts.some(d => d.id === did)) return false;
+      if (!c.drafts.some((d) => d.id === did)) return false;
     }
     if (q) {
-      const hay = `${c.name} ${c.set} ${c.num || ''} ${c.drafts.map(d => d.name).join(' ')}`.toLowerCase();
+      const hay =
+        `${c.name} ${c.set} ${c.num || ""} ${c.drafts.map((d) => d.name).join(" ")}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
   });
 
   filtered.sort((a, b) => {
-    if (ui.sort === 'price-desc') return ((b.unitPrice ?? -1) - (a.unitPrice ?? -1)) || a.name.localeCompare(b.name);
-    if (ui.sort === 'price-asc') return ((a.unitPrice ?? 1e9) - (b.unitPrice ?? 1e9)) || a.name.localeCompare(b.name);
-    if (ui.sort === 'name-asc') return a.name.localeCompare(b.name);
-    if (ui.sort === 'qty-desc') return (b.qty - a.qty) || ((b.unitPrice ?? -1) - (a.unitPrice ?? -1));
-    if (ui.sort === 'recent') return (b.latestDate || '').localeCompare(a.latestDate || '') || a.name.localeCompare(b.name);
+    if (ui.sort === "price-desc")
+      return (
+        (b.unitPrice ?? -1) - (a.unitPrice ?? -1) ||
+        a.name.localeCompare(b.name)
+      );
+    if (ui.sort === "price-asc")
+      return (
+        (a.unitPrice ?? 1e9) - (b.unitPrice ?? 1e9) ||
+        a.name.localeCompare(b.name)
+      );
+    if (ui.sort === "name-asc") return a.name.localeCompare(b.name);
+    if (ui.sort === "qty-desc")
+      return b.qty - a.qty || (b.unitPrice ?? -1) - (a.unitPrice ?? -1);
+    if (ui.sort === "recent")
+      return (
+        (b.latestDate || "").localeCompare(a.latestDate || "") ||
+        a.name.localeCompare(b.name)
+      );
     return 0;
   });
 
   if (!S.sessions.length || !allItems.length) {
-    $('#cardsGallery').innerHTML = `<div class="empty">No cards in your collection yet. Add cards to a draft to see their artwork here.</div>`;
+    $("#cardsGallery").innerHTML =
+      `<div class="empty">No cards in your collection yet. Add cards to a draft to see their artwork here.</div>`;
     return;
   }
 
   if (!filtered.length) {
-    $('#cardsGallery').innerHTML = `<div class="empty">No cards match your current search or filter.</div>`;
+    $("#cardsGallery").innerHTML =
+      `<div class="empty">No cards match your current search or filter.</div>`;
     return;
   }
 
-  const tiles = filtered.map(c => {
-    const face = ui.flipped.has(c.key) && c.img2 ? 1 : 0;
-    const src = cardImgUrl(c, face);
-    const priceLabel = c.unitPrice == null ? '–' : money(c.unitPrice);
-    const totalLabel = c.qty > 1 && c.unitPrice != null ? ` · ${money(c.totalPrice)}` : '';
-    const subLeft = ui.group
-      ? `${esc(c.set)}${c.num ? ' #' + esc(c.num) : ''}`
-      : `${esc(c.drafts[0]?.name || '')}`;
+  const tiles = filtered
+    .map((c) => {
+      const face = ui.flipped.has(c.key) && c.img2 ? 1 : 0;
+      const src = cardImgUrl(c, face);
+      const priceLabel = c.unitPrice == null ? "–" : money(c.unitPrice);
+      const totalLabel =
+        c.qty > 1 && c.unitPrice != null ? ` · ${money(c.totalPrice)}` : "";
+      const subLeft = ui.group
+        ? `${esc(c.set)}${c.num ? " #" + esc(c.num) : ""}`
+        : `${esc(c.drafts[0]?.name || "")}`;
 
-    return `<article class="mtg-tile" data-act="openModal" data-key="${esc(c.key)}">
+      return `<article class="mtg-tile" data-act="openModal" data-key="${esc(c.key)}">
       <div class="mtg-art">
-        ${src ? `<img src="${esc(src)}" alt="${esc(c.name)}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">` : ''}
-        <div class="art-fallback" style="display:${src ? 'none' : 'flex'}">
+        ${src ? `<img src="${esc(src)}" alt="${esc(c.name)}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">` : ""}
+        <div class="art-fallback" style="display:${src ? "none" : "flex"}">
           <b>${esc(c.name)}</b>
-          <span>${esc(c.set)} ${c.num ? '#' + esc(c.num) : ''}</span>
+          <span>${esc(c.set)} ${c.num ? "#" + esc(c.num) : ""}</span>
         </div>
-        ${c.foil ? '<div class="foil-sheen"></div><span class="tile-foil">Foil</span>' : ''}
-        ${c.qty > 1 ? `<span class="tile-qty">×${c.qty}</span>` : ''}
-        ${c.img2 ? `<button type="button" class="tile-flip" data-act="flipCard" data-key="${esc(c.key)}" title="Flip card" aria-label="Flip card">↻</button>` : ''}
+        ${c.foil ? '<div class="foil-sheen"></div><span class="tile-foil">Foil</span>' : ""}
+        ${c.qty > 1 ? `<span class="tile-qty">×${c.qty}</span>` : ""}
+        ${c.img2 ? `<button type="button" class="tile-flip" data-act="flipCard" data-key="${esc(c.key)}" title="Flip card" aria-label="Flip card">↻</button>` : ""}
       </div>
       <div class="mtg-meta">
         <div class="mtg-title" title="${esc(c.name)}">${esc(c.name)}</div>
@@ -748,9 +909,10 @@ export function renderCardsView(renderFn) {
         </div>
       </div>
     </article>`;
-  }).join('');
+    })
+    .join("");
 
-  $('#cardsGallery').innerHTML = `<div class="card-grid">${tiles}</div>`;
+  $("#cardsGallery").innerHTML = `<div class="card-grid">${tiles}</div>`;
 
   if (missingCount > 0 && !ui.autoBackfillTried) {
     ui.autoBackfillTried = true;
@@ -759,43 +921,473 @@ export function renderCardsView(renderFn) {
 }
 
 export function renderModal() {
-  const modal = $('#cardModal');
+  const modal = $("#cardModal");
   if (!ui.modalKey) {
-    modal.style.display = 'none';
+    modal.style.display = "none";
     return;
   }
   const allItems = buildAllCards(ui.group);
-  const c = allItems.find(x => x.key === ui.modalKey) || buildAllCards(true).find(x => x.key === ui.modalKey);
+  const c =
+    allItems.find((x) => x.key === ui.modalKey) ||
+    buildAllCards(true).find((x) => x.key === ui.modalKey);
   if (!c) {
     ui.modalKey = null;
-    modal.style.display = 'none';
+    modal.style.display = "none";
     return;
   }
 
   const face = ui.modalFace === 1 && c.img2 ? 1 : 0;
   const src = cardImgUrl(c, face);
-  const draftPills = c.drafts.map(d =>
-    `<button type="button" class="draft-pill" data-act="jumpDraft" data-id="${esc(d.id)}">${esc(d.name)} (${esc(d.date)}) · ×${d.qty}</button>`
-  ).join('');
+  const draftPills = c.drafts
+    .map(
+      (d) =>
+        `<button type="button" class="draft-pill" data-act="jumpDraft" data-id="${esc(d.id)}">${esc(d.name)} (${esc(d.date)}) · ×${d.qty}</button>`,
+    )
+    .join("");
 
-  $('#modalBody').innerHTML = `
+  $("#modalBody").innerHTML = `
     <div class="modal-art">
-      ${src ? `<img src="${esc(src)}" alt="${esc(c.name)}">` : ''}
-      ${c.foil ? '<div class="foil-sheen"></div>' : ''}
-      ${c.img2 ? `<button type="button" class="tile-flip" data-act="flipModal" title="Flip card" aria-label="Flip card">↻</button>` : ''}
+      ${src ? `<img src="${esc(src)}" alt="${esc(c.name)}">` : ""}
+      ${c.foil ? '<div class="foil-sheen"></div>' : ""}
+      ${c.img2 ? `<button type="button" class="tile-flip" data-act="flipModal" title="Flip card" aria-label="Flip card">↻</button>` : ""}
     </div>
     <div>
-      <h2 id="modalTitle" style="margin-bottom:4px">${esc(c.name)} ${c.foil ? '<span class="badge">Foil</span>' : ''}</h2>
-      <div style="color:var(--mut);font-size:13px;margin-bottom:14px">${esc(c.set)}${c.num ? ' #' + esc(c.num) : ''}</div>
+      <h2 id="modalTitle" style="margin-bottom:4px">${esc(c.name)} ${c.foil ? '<span class="badge">Foil</span>' : ""}</h2>
+      <div style="color:var(--mut);font-size:13px;margin-bottom:14px">${esc(c.set)}${c.num ? " #" + esc(c.num) : ""}</div>
       <div class="stats" style="margin-bottom:16px">
         <span>Copies Owned<b>${c.qty}</b></span>
-        <span>Unit Price<b>${c.unitPrice == null ? '–' : money(c.unitPrice)}</b></span>
-        <span>Total Value<b>${c.unitPrice == null ? '–' : money(c.totalPrice)}</b></span>
+        <span>Unit Price<b>${c.unitPrice == null ? "–" : money(c.unitPrice)}</b></span>
+        <span>Total Value<b>${c.unitPrice == null ? "–" : money(c.totalPrice)}</b></span>
       </div>
-      ${c.img2 ? `<div style="margin-bottom:14px"><button type="button" data-act="flipModal">Flip to ${face === 0 ? 'back' : 'front'} face ↻</button></div>` : ''}
+      ${c.img2 ? `<div style="margin-bottom:14px"><button type="button" data-act="flipModal">Flip to ${face === 0 ? "back" : "front"} face ↻</button></div>` : ""}
       <div style="font-size:13px;color:var(--mut);margin-bottom:4px">Pulled in drafts:</div>
       <div>${draftPills}</div>
     </div>
   `;
-  modal.style.display = 'flex';
+  modal.style.display = "flex";
+}
+
+const ARENA_EVENTS = {
+  premier: {
+    name: "Premier Draft",
+    subtitle: "Best-of-One · Up to 7 wins or 3 losses · Human pod",
+    type: "bo1_7_3",
+    gemEntry: 1500,
+    goldEntry: 10000,
+    tiers: [
+      { label: "0–3", wins: 0, gems: 50, packs: 1, playIn: 0, boxes: 0 },
+      { label: "1–3", wins: 1, gems: 100, packs: 1, playIn: 0, boxes: 0 },
+      { label: "2–3", wins: 2, gems: 250, packs: 2, playIn: 0, boxes: 0 },
+      { label: "3–3", wins: 3, gems: 1000, packs: 2, playIn: 0, boxes: 0 },
+      { label: "4–3", wins: 4, gems: 1400, packs: 3, playIn: 0, boxes: 0 },
+      { label: "5–3", wins: 5, gems: 1600, packs: 4, playIn: 0, boxes: 0 },
+      { label: "6–3", wins: 6, gems: 1800, packs: 5, playIn: 0, boxes: 0 },
+      { label: "7–x", wins: 7, gems: 2200, packs: 6, playIn: 0, boxes: 0 },
+    ],
+  },
+  quick: {
+    name: "Quick Draft",
+    subtitle: "Best-of-One · Up to 7 wins or 3 losses · Bot pod",
+    type: "bo1_7_3",
+    gemEntry: 750,
+    goldEntry: 5000,
+    tiers: [
+      { label: "0–3", wins: 0, gems: 50, packs: 1.2, playIn: 0, boxes: 0 },
+      { label: "1–3", wins: 1, gems: 100, packs: 1.22, playIn: 0, boxes: 0 },
+      { label: "2–3", wins: 2, gems: 200, packs: 1.24, playIn: 0, boxes: 0 },
+      { label: "3–3", wins: 3, gems: 300, packs: 1.26, playIn: 0, boxes: 0 },
+      { label: "4–3", wins: 4, gems: 450, packs: 1.3, playIn: 0, boxes: 0 },
+      { label: "5–3", wins: 5, gems: 650, packs: 1.35, playIn: 0, boxes: 0 },
+      { label: "6–3", wins: 6, gems: 850, packs: 1.4, playIn: 0, boxes: 0 },
+      { label: "7–x", wins: 7, gems: 950, packs: 2.0, playIn: 0, boxes: 0 },
+    ],
+  },
+  traditional: {
+    name: "Traditional Draft",
+    subtitle: "Best-of-Three · 3 matches total · Unranked human pod",
+    type: "bo3_3",
+    gemEntry: 1500,
+    goldEntry: 10000,
+    tiers: [
+      { label: "0–3", wins: 0, gems: 100, packs: 1, playIn: 0, boxes: 0 },
+      { label: "1–2", wins: 1, gems: 250, packs: 1, playIn: 0, boxes: 0 },
+      { label: "2–1", wins: 2, gems: 1000, packs: 3, playIn: 0, boxes: 0 },
+      { label: "3–0", wins: 3, gems: 2500, packs: 6, playIn: 2, boxes: 0 },
+    ],
+  },
+};
+
+function getArenaEventDef(evKey) {
+  if (evKey !== "direct") {
+    return ARENA_EVENTS[evKey] || ARENA_EVENTS.premier;
+  }
+
+  const isUB = ui.arenaDirectUniverse === "ub";
+  const isCollector = ui.arenaDirectBooster === "collector";
+  const setLabel = ui.arenaDirectSet?.trim()
+    ? ` (${ui.arenaDirectSet.trim()})`
+    : "";
+  const boosterLabel = isCollector ? "Collector Booster" : "Play Booster";
+  const univLabel = isUB ? "Universes Beyond" : "Universes Within";
+
+  const gemEntry = isUB ? 8000 : 6000;
+  const w3Gems = isUB ? 3600 : 2700;
+  const w4Gems = isUB ? 7200 : 5400;
+  const w5Gems = isUB ? 10800 : 8100;
+  const w6GemsCollector = isUB ? 14400 : 10800;
+
+  const tiers = [
+    { label: "0–2", wins: 0, gems: 0, packs: 0, playIn: 0, boxes: 0 },
+    { label: "1–2", wins: 1, gems: 0, packs: 0, playIn: 0, boxes: 0 },
+    { label: "2–2", wins: 2, gems: 0, packs: 0, playIn: 0, boxes: 0 },
+    { label: "3–2", wins: 3, gems: w3Gems, packs: 8, playIn: 0, boxes: 0 },
+    { label: "4–2", wins: 4, gems: w4Gems, packs: 16, playIn: 0, boxes: 0 },
+    { label: "5–2", wins: 5, gems: w5Gems, packs: 24, playIn: 0, boxes: 0 },
+    isCollector
+      ? {
+          label: "6–2",
+          wins: 6,
+          gems: w6GemsCollector,
+          packs: 32,
+          playIn: 0,
+          boxes: 0,
+        }
+      : { label: "6–2", wins: 6, gems: 0, packs: 0, playIn: 0, boxes: 1 },
+    isCollector
+      ? { label: "7–x", wins: 7, gems: 0, packs: 0, playIn: 0, boxes: 1 }
+      : { label: "7–x", wins: 7, gems: 0, packs: 0, playIn: 0, boxes: 2 },
+  ];
+
+  return {
+    name: `Arena Direct — ${univLabel}${setLabel}`,
+    subtitle: `Best-of-One Sealed · ${boosterLabel} Box Prizes · Up to 7 wins or 2 losses`,
+    type: "bo1_7_2",
+    isDirect: true,
+    boosterLabel,
+    gemEntry,
+    goldEntry: null,
+    tiers,
+  };
+}
+
+function binom(n, k) {
+  if (k < 0 || k > n) return 0;
+  let r = 1;
+  for (let i = 1; i <= k; i++) r = (r * (n - i + 1)) / i;
+  return r;
+}
+
+function outcomeProbs(type, gameWinPct) {
+  const p = Math.max(0, Math.min(1, gameWinPct / 100));
+  const q = 1 - p;
+
+  if (type === "bo1_7_2") {
+    const probs = [];
+    for (let w = 0; w <= 6; w++) {
+      // w wins and 2 losses, where the 2nd loss occurs on game (w + 2)
+      probs.push((w + 1) * Math.pow(p, w) * Math.pow(q, 2));
+    }
+    // 7 wins with 0 or 1 loss
+    probs.push(Math.pow(p, 7) * (1 + 7 * q));
+    return probs;
+  }
+
+  if (type === "bo1_7_3") {
+    const probs = [];
+    for (let w = 0; w <= 6; w++) {
+      probs.push(binom(w + 2, w) * Math.pow(p, w) * Math.pow(q, 3));
+    }
+    let p7 = 0;
+    for (let l = 0; l <= 2; l++) {
+      p7 += binom(6 + l, 6) * Math.pow(p, 7) * Math.pow(q, l);
+    }
+    probs.push(p7);
+    return probs;
+  }
+
+  const pm = p * p * (3 - 2 * p);
+  const qm = 1 - pm;
+  return [0, 1, 2, 3].map(
+    (w) => binom(3, w) * Math.pow(pm, w) * Math.pow(qm, 3 - w),
+  );
+}
+
+function calcArenaEv(evKey, gameWinPct) {
+  const ev = getArenaEventDef(evKey);
+  const probs = outcomeProbs(ev.type, gameWinPct);
+  const useGold =
+    !ev.isDirect && ui.arenaEntryCurrency === "gold" && ev.goldEntry;
+  const entryGems = useGold ? ev.goldEntry * 0.15 : ev.gemEntry;
+  const packVal = Number(ui.arenaPackVal) || 0;
+  // Sealed events give 6 packs of cards instead of 3 draft packs (approx 2x draft cards value)
+  const draftVal = (Number(ui.arenaDraftCardsVal) || 0) * (ev.isDirect ? 2 : 1);
+  const boxValGems = ev.isDirect ? Number(ui.arenaDirectBoxGems) || 0 : 0;
+  const playInVal = ui.arenaIncludePlayIn ? 200 : 0;
+
+  let expGems = 0;
+  let expPacks = 0;
+  let expPlayIn = 0;
+  let expBoxes = 0;
+
+  const rows = ev.tiers.map((t, i) => {
+    const prob = probs[i] || 0;
+    const boxes = t.boxes || 0;
+    const rewardValueGems =
+      t.gems + t.packs * packVal + t.playIn * playInVal + boxes * boxValGems;
+    const totalReturnGems = rewardValueGems + draftVal;
+    const netGems = totalReturnGems - entryGems;
+
+    expGems += prob * t.gems;
+    expPacks += prob * t.packs;
+    expPlayIn += prob * t.playIn;
+    expBoxes += prob * boxes;
+
+    return {
+      ...t,
+      boxes,
+      prob,
+      rewardValueGems,
+      totalReturnGems,
+      netGems,
+      netGemsOnly: t.gems - entryGems,
+    };
+  });
+
+  const expTotalGems =
+    expGems +
+    expPacks * packVal +
+    expPlayIn * playInVal +
+    expBoxes * boxValGems +
+    draftVal;
+  const expNetGems = expTotalGems - entryGems;
+  const expNetGemsOnly = expGems - entryGems;
+
+  return {
+    ev,
+    entryGems,
+    expGems,
+    expPacks,
+    expPlayIn,
+    expBoxes,
+    expTotalGems,
+    expNetGems,
+    expNetGemsOnly,
+    rows,
+  };
+}
+
+function signedGems(n) {
+  const rounded = Math.round(n);
+  return `${rounded > 0 ? "+" : rounded < 0 ? "−" : ""}${Math.abs(rounded).toLocaleString()} gems`;
+}
+
+function gemsToUsdStr(gems, signedMode = false) {
+  const rate = Math.max(1, Number(ui.arenaGemsPerDollar) || 200);
+  const usd = gems / rate;
+  const prefix = signedMode
+    ? usd > 0.005
+      ? "+"
+      : usd < -0.005
+        ? "−"
+        : ""
+    : "";
+  return `${prefix}$${Math.abs(usd).toFixed(2)}`;
+}
+
+export function renderArenaEvView() {
+  const host = $("#view-arena");
+  if (!host) return;
+
+  const res = calcArenaEv(ui.arenaEvent, ui.arenaWinRate);
+  const {
+    ev,
+    entryGems,
+    expGems,
+    expPacks,
+    expPlayIn,
+    expBoxes,
+    expTotalGems,
+    expNetGems,
+    expNetGemsOnly,
+    rows,
+  } = res;
+
+  let breakEvenTotal = null;
+  let breakEvenInfinite = null;
+  for (let wr = 0; wr <= 100; wr += 0.5) {
+    const test = calcArenaEv(ui.arenaEvent, wr);
+    if (breakEvenTotal === null && test.expNetGems >= 0) breakEvenTotal = wr;
+    if (breakEvenInfinite === null && test.expNetGemsOnly >= 0)
+      breakEvenInfinite = wr;
+  }
+
+  const benchmarks = [45, 50, 55, 60, 65, 70];
+  const compRows = benchmarks
+    .map((wr) => {
+      const pRes = calcArenaEv("premier", wr);
+      const qRes = calcArenaEv("quick", wr);
+      const tRes = calcArenaEv("traditional", wr);
+      const dRes = calcArenaEv("direct", wr);
+      const isCurrent = Math.abs(wr - ui.arenaWinRate) < 0.5;
+      return `<tr class="${isCurrent ? "on" : ""}">
+      <td><b>${wr}%</b></td>
+      <td class="${cls(pRes.expNetGems)}"><b>${signedGems(pRes.expNetGems)}</b><br><small>${Math.round(pRes.expGems)}g · ${pRes.expPacks.toFixed(1)}p</small></td>
+      <td class="${cls(qRes.expNetGems)}"><b>${signedGems(qRes.expNetGems)}</b><br><small>${Math.round(qRes.expGems)}g · ${qRes.expPacks.toFixed(1)}p</small></td>
+      <td class="${cls(tRes.expNetGems)}"><b>${signedGems(tRes.expNetGems)}</b><br><small>${Math.round(tRes.expGems)}g · ${tRes.expPacks.toFixed(1)}p</small></td>
+      <td class="${cls(dRes.expNetGems)}"><b>${signedGems(dRes.expNetGems)}</b> (${gemsToUsdStr(dRes.expNetGems, true)})<br><small>${Math.round(dRes.expGems)}g · ${(dRes.expBoxes * 100).toFixed(1)}% box</small></td>
+    </tr>`;
+    })
+    .join("");
+
+  const outcomeRows = rows
+    .map((r) => {
+      const boxStr =
+        r.boxes > 0
+          ? `<span class="badge" style="margin-left:4px">${r.boxes}× ${esc(ev.boosterLabel)} Box</span>`
+          : "–";
+      return `<tr>
+        <td><b>${r.label}</b></td>
+        <td>${(r.prob * 100).toFixed(1)}%</td>
+        <td>${r.gems.toLocaleString()}</td>
+        <td>${Number.isInteger(r.packs) ? r.packs : r.packs.toFixed(2)}</td>
+        ${ev.isDirect ? `<td>${boxStr}</td>` : ""}
+        <td>${Math.round(r.totalReturnGems).toLocaleString()}g</td>
+        <td class="${cls(r.netGems)}"><b>${signedGems(r.netGems)}</b>${ev.isDirect ? ` <small>(${gemsToUsdStr(r.netGems, true)})</small>` : ""}</td>
+      </tr>`;
+    })
+    .join("");
+
+  const directControls = ev.isDirect
+    ? `
+      <div class="row-flex" style="margin:0 0 18px;padding:12px;border:1px solid var(--bd);border-radius:8px;flex-wrap:wrap;gap:14px;align-items:end">
+        <label style="max-width:190px">
+          Universe Type
+          <select data-act="arenaDirectUniverse">
+            <option value="uw" ${ui.arenaDirectUniverse === "uw" ? "selected" : ""}>Universes Within (6,000g)</option>
+            <option value="ub" ${ui.arenaDirectUniverse === "ub" ? "selected" : ""}>Universes Beyond (8,000g)</option>
+          </select>
+        </label>
+        <label style="max-width:185px">
+          Booster Box Type
+          <select data-act="arenaDirectBooster">
+            <option value="play" ${ui.arenaDirectBooster === "play" ? "selected" : ""}>Play Boosters (6 &amp; 7 wins)</option>
+            <option value="collector" ${ui.arenaDirectBooster === "collector" ? "selected" : ""}>Collector Boosters (7 wins)</option>
+          </select>
+        </label>
+        <label style="min-width:180px;flex:1">
+          Specific Set
+          <input type="text" placeholder="e.g. Star Trek, Lorwyn Eclipsed..." value="${esc(ui.arenaDirectSet || "")}" data-act="arenaDirectSet">
+        </label>
+        <label style="max-width:165px">
+          Box Value (gems)
+          <input type="number" min="0" max="200000" step="500" value="${ui.arenaDirectBoxGems}" data-act="arenaDirectBoxGems">
+        </label>
+        <label style="max-width:140px">
+          Gems / $1 USD
+          <input type="number" min="1" max="1000" step="10" value="${ui.arenaGemsPerDollar}" data-act="arenaGemsPerDollar">
+        </label>
+      </div>
+    `
+    : "";
+
+  const directHeaderLabel =
+    ui.arenaEvent === "direct"
+      ? `Arena Direct (${ui.arenaDirectUniverse.toUpperCase()})`
+      : "Arena Direct";
+
+  host.innerHTML = `
+    <section class="card">
+      <div class="section-head">
+        <div>
+          <h2>${esc(ev.name)}</h2>
+          <small style="color:var(--mut)">${esc(ev.subtitle)} · Entry: ${ev.gemEntry.toLocaleString()} gems${ev.goldEntry ? ` or ${ev.goldEntry.toLocaleString()} gold` : " (Gems only)"}</small>
+        </div>
+        <div class="seg" role="group" aria-label="Arena event type">
+          <button type="button" class="seg-btn ${ui.arenaEvent === "premier" ? "active" : ""}" data-act="arenaEvent" data-ev="premier">Premier Draft</button>
+          <button type="button" class="seg-btn ${ui.arenaEvent === "quick" ? "active" : ""}" data-act="arenaEvent" data-ev="quick">Quick Draft</button>
+          <button type="button" class="seg-btn ${ui.arenaEvent === "traditional" ? "active" : ""}" data-act="arenaEvent" data-ev="traditional">Traditional Draft</button>
+          <button type="button" class="seg-btn ${ui.arenaEvent === "direct" ? "active" : ""}" data-act="arenaEvent" data-ev="direct">Arena Direct</button>
+        </div>
+      </div>
+
+      ${directControls}
+
+      <div class="row-flex" style="margin:14px 0 18px;flex-wrap:wrap;gap:14px;align-items:end">
+        <label style="min-width:220px;flex:1">
+          Game Win Rate: <b id="arenaWrLabel">${ui.arenaWinRate}%</b>
+          <input type="range" id="arenaWrSlider" min="30" max="80" step="1" value="${ui.arenaWinRate}" data-act="arenaWinRate">
+        </label>
+        ${
+          ev.goldEntry
+            ? `<label style="max-width:165px">
+                Entry Currency
+                <select id="arenaEntryCur" data-act="arenaEntryCurrency">
+                  <option value="gems" ${ui.arenaEntryCurrency === "gems" ? "selected" : ""}>Gems (${ev.gemEntry.toLocaleString()})</option>
+                  <option value="gold" ${ui.arenaEntryCurrency === "gold" ? "selected" : ""}>Gold (${ev.goldEntry.toLocaleString()} ≈ ${Math.round(ev.goldEntry * 0.15)}g)</option>
+                </select>
+              </label>`
+            : ""
+        }
+        <label style="max-width:140px">
+          Pack Value (gems)
+          <input type="number" min="0" max="200" step="10" value="${ui.arenaPackVal}" data-act="arenaPackVal">
+        </label>
+        <label style="max-width:165px">
+          ${ev.isDirect ? "Sealed Pool (base gems)" : "Drafted Cards (gems)"}
+          <input type="number" min="0" max="1000" step="25" value="${ui.arenaDraftCardsVal}" data-act="arenaDraftCardsVal">
+        </label>
+      </div>
+
+      <div class="big ${cls(expNetGems)}">
+        ${signedGems(expNetGems)}
+        ${ev.isDirect ? `<span style="font-size:18px;margin-left:6px">(${gemsToUsdStr(expNetGems, true)})</span>` : ""}
+        <small style="font-size:14px;font-weight:400;color:var(--mut)">expected net value per run</small>
+      </div>
+
+      <div class="stats" style="margin-top:12px">
+        <span>Entry Cost<b>${Math.round(entryGems).toLocaleString()} gems${ev.isDirect ? ` (${gemsToUsdStr(entryGems)})` : ""}</b></span>
+        <span>Expected Total Return<b>${Math.round(expTotalGems).toLocaleString()} gems${ev.isDirect ? ` (${gemsToUsdStr(expTotalGems)})` : ""}</b></span>
+        <span>Avg Gems Won<b class="${cls(expNetGemsOnly)}">${Math.round(expGems).toLocaleString()} (${signedGems(expNetGemsOnly)})</b></span>
+        <span>Avg Reward Packs<b>${expPacks.toFixed(2)}</b></span>
+        ${
+          ev.isDirect
+            ? `<span>Avg Boxes / Run<b>${expBoxes.toFixed(3)} (${(expBoxes * 100).toFixed(1)}%)</b></span>`
+            : ""
+        }
+        <span>Break-Even Win Rate<b>${breakEvenTotal !== null ? breakEvenTotal.toFixed(1) + "%" : ">80%"}</b></span>
+        <span>"Go Infinite" (Gems Only)<b>${breakEvenInfinite !== null ? breakEvenInfinite.toFixed(1) + "%" : ">80%"}</b></span>
+      </div>
+      ${
+        ev.type === "bo3_3"
+          ? `<small style="display:block;margin-top:10px;color:var(--mut)">Traditional Draft uses Best-of-Three matches: a ${ui.arenaWinRate}% game win rate equals a <b>${(Math.pow(ui.arenaWinRate / 100, 2) * (3 - 2 * (ui.arenaWinRate / 100)) * 100).toFixed(1)}%</b> match win rate, plus ${expPlayIn.toFixed(2)} avg Play-In Points (valued at 200 gems/pt).</small>`
+          : ""
+      }
+      ${
+        ev.isDirect
+          ? `<small style="display:block;margin-top:10px;color:var(--mut)">Box value of ${Number(ui.arenaDirectBoxGems).toLocaleString()} gems ≈ <b>${gemsToUsdStr(ui.arenaDirectBoxGems)}</b> at ${ui.arenaGemsPerDollar} gems/$1 ($100 = 20,000 gems). Play Booster Direct awards boxes at 6 wins (1×) and 7 wins (2×); Collector Booster Direct awards 1× box at 7 wins (and gems/packs at 6 wins).</small>`
+          : ""
+      }
+    </section>
+
+    <div class="grid-2">
+      <section class="card">
+        <h2>Payout Breakdown (${esc(ev.name)} @ ${ui.arenaWinRate}%)</h2>
+        <div class="wrap"><table>
+          <tr><th>Record</th><th>Chance</th><th>Gems</th><th>Packs</th>${ev.isDirect ? "<th>Physical Prize</th>" : ""}<th>Total Value</th><th>Net +/−</th></tr>
+          ${outcomeRows}
+        </table></div>
+      </section>
+
+      <section class="card">
+        <h2>Format Comparison by Game Win Rate</h2>
+        <div class="wrap"><table>
+          <tr><th>Win Rate</th><th>Premier</th><th>Quick</th><th>Trad. (Bo3)</th><th>${esc(directHeaderLabel)}</th></tr>
+          ${compRows}
+        </table></div>
+        <small class="help-text" style="display:block;margin-top:10px">
+          Net expected return includes gem prizes, reward packs (${ui.arenaPackVal}g each), opened pool cards, Play-In Points, and physical booster boxes (${Number(ui.arenaDirectBoxGems).toLocaleString()}g each), minus entry fee.
+        </small>
+      </section>
+    </div>
+  `;
 }
