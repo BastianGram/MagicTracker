@@ -295,41 +295,35 @@ document.addEventListener("click", async (e) => {
       S.active = null;
       render();
     }
-  } else if (a === "arenaEvent") {
-    ui.arenaEvent = t.dataset.ev;
-    render();
   } else if (a === "fetchArenaBoxPrice") {
     await triggerFetchArenaBoxPrice();
   }
 });
 
 async function triggerFetchArenaBoxPrice() {
-  const btn = document.querySelector('[data-act="fetchArenaBoxPrice"]');
   const statusEl = $("#arenaBoxStatus");
-  if (btn) btn.disabled = true;
-  if (statusEl) {
-    statusEl.className = "";
-    statusEl.textContent = "Looking up TCGplayer market price...";
+  const setQuery = (ui.arenaDirectSet || "").trim();
+  const boosterType = ui.arenaDirectBooster || "play";
+
+  if (!setQuery) {
+    if (statusEl)
+      statusEl.textContent =
+        "Enter a set name first (e.g. Foundations, Duskmourn).";
+    return;
   }
+
+  if (statusEl)
+    statusEl.textContent = `Fetching ${boosterType} box price for "${setQuery}"...`;
+
   try {
-    const res = await fetchSealedBoxPrice(
-      ui.arenaDirectSet,
-      ui.arenaDirectBooster,
-    );
-    if (typeof res.isUb === "boolean") {
-      ui.arenaDirectUniverse = res.isUb ? "ub" : "uw";
-    }
+    const res = await fetchSealedBoxPrice(setQuery, boosterType);
     ui.arenaDirectBoxUsd = Math.round(res.usd * 100) / 100;
-    ui.arenaDirectBoxSource = `TCGplayer market price: $${res.usd.toFixed(2)} (${res.productName})`;
+    ui.arenaDirectUniverse = res.isUb ? "ub" : "uw";
+    ui.arenaDirectBoxSource = `${res.productName} — TCGplayer ($${ui.arenaDirectBoxUsd})`;
+    save();
     render();
   } catch (err) {
-    ui.arenaDirectBoxSource = "";
-    if (statusEl) {
-      statusEl.className = "err";
-      statusEl.textContent = err.message;
-    }
-  } finally {
-    if (btn) btn.disabled = false;
+    if (statusEl) statusEl.textContent = err.message;
   }
 }
 
@@ -429,6 +423,10 @@ document.addEventListener("change", (e) => {
       t.value = num;
     }
     if (ui.arenaEvent === evKey) applySavedWinRateForEvent(evKey);
+  } else if (a === "priceSource") {
+    S.priceSource = t.value === "usd" ? "usd" : "eur";
+    render();
+    return;
   } else if (a === "arenaDraftCardsVal") {
     ui.arenaDraftCardsVal = Math.max(0, parseFloat(t.value) || 0);
     renderArenaEvView(true);

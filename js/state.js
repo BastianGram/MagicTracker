@@ -24,11 +24,13 @@ function readStateFor(uid) {
 
   const next = raw || { cur: "dkk", sessions: [], active: null };
   next.rates = next.rates || { ...DEFAULT_RATES };
-  next.tab = "overview";
-  next.chartMode = next.chartMode || "cumulative";
-  next.del = next.del || {};
-  next.sessions = next.sessions || [];
-  next.overviewView = next.overviewView || "value";
+  next.priceSource = next.priceSource || "eur";
+  next.arenaWinRates = next.arenaWinRates || {
+    direct: null,
+    premier: null,
+    quick: null,
+    traditional: null,
+  };
 
   next.sessions.forEach((s) => {
     if (s.paidDkk === undefined) {
@@ -58,6 +60,7 @@ export function switchUserState(uid) {
 
   Object.keys(S).forEach((k) => delete S[k]);
   Object.assign(S, loaded);
+  applySavedWinRateForEvent(ui.arenaEvent);
 
   ui.flipped.clear();
   ui.modalKey = null;
@@ -96,6 +99,8 @@ export const ui = {
   arenaGemsPerDollar: 200, // 20,000 gems = $100 bundle -> 200 gems/$
 };
 
+applySavedWinRateForEvent(ui.arenaEvent);
+
 export const esc = (s) =>
   String(s).replace(
     /[&<>"]/g,
@@ -127,10 +132,28 @@ export const cur = () => S.sessions.find((s) => s.id === S.active);
 
 export const unit = (c) => {
   const p = c.prices || {};
-  const k = S.cur === "dkk" ? "eur" : S.cur;
-  const a = c.foil ? [p[k + "_foil"], p[k]] : [p[k], p[k + "_foil"]];
-  const v = a.find((x) => x != null);
-  return v == null ? null : parseFloat(v) / (S.cur === "dkk" ? S.rates.eur : 1);
+  const src = (S.priceSource || "eur") === "eur" ? "eur" : "usd";
+  const fallback = src === "eur" ? "usd" : "eur";
+
+  const pick = (k) => {
+    const arr = c.foil ? [p[k + "_foil"], p[k]] : [p[k], p[k + "_foil"]];
+    return arr.find((x) => x != null);
+  };
+
+  let baseCur = src;
+  let raw = pick(src);
+  if (raw == null) {
+    baseCur = fallback;
+    raw = pick(fallback);
+  }
+  if (raw == null) return null;
+
+  // Convert baseCur ("eur" or "usd") -> DKK -> S.cur
+  const dkkVal =
+    baseCur === "dkk"
+      ? parseFloat(raw)
+      : parseFloat(raw) / (S.rates[baseCur] || 1);
+  return S.cur === "dkk" ? dkkVal : dkkVal * (S.rates[S.cur] || 1);
 };
 
 export const paidIn = (s) => s.paidDkk * S.rates[S.cur];
@@ -147,6 +170,25 @@ export const cardImgUrl = (c, face = 0) => {
   if (face === 1 && c.img2) return c.img2;
   return c.img || fallbackImgUrl(c);
 };
+
+export function boxPriceToGems(boxUsd) {
+  const usd = Number(boxUsd) || 0;
+  if (usd <= 0) return 0;
+
+  const userCur = S.cur || "dkk";
+  const rates = S.rates || { dkk: 1, eur: 0.134, usd: 0.155 };
+
+  // Convert USD -> DKK -> userCur
+  const dkkVal = usd / (rates.usd || 1);
+  const boxInUserCur =
+    userCur === "dkk" ? dkkVal : dkkVal * (rates[userCur] || 1);
+
+  // Convert userCur -> gems using user's configured 20,000-gem bundle price
+  const bundlePriceInUserCur = getGemBundlePriceInCur();
+  return bundlePriceInUserCur > 0
+    ? (boxInUserCur / bundlePriceInUserCur) * 20000
+    : 0;
+}
 
 const hsh = (s) => {
   const j = JSON.stringify([

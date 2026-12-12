@@ -13,6 +13,7 @@ import {
   cardImgUrl,
   save,
   getGemBundlePriceInCur,
+  boxPriceToGems,
 } from "./state.js";
 import { backfillMissingImages } from "./scryfall.js";
 
@@ -105,7 +106,7 @@ function buildArenaEvChartSvg(evKey, currentWr, isDirect) {
         ${xLabels}
       </svg>
       <div class="chart-legend">
-        <span><i class="legend-dot" style="background:var(--acc)"></i>Expected Net EV (${currentWr}% WR: ${signedGems(curRes.expNetGems)}${isDirect ? ` / ${gemsToUsdStr(curRes.expNetGems, true)}` : ""})</span>
+        <span><i class="legend-dot" style="background:var(--acc)"></i>Expected Net EV (${currentWr}% WR: ${signedGems(curRes.expNetGems)}${isDirect ? ` / ${gemsToUserPriceStr(curRes.expNetGems, true)}` : ""})</span>
         <span><i class="legend-dot" style="background:var(--mut)"></i>Break-Even Line</span>
       </div>
     </div>
@@ -189,6 +190,13 @@ export function renderSettingsView() {
             <option value="dkk" ${S.cur === "dkk" ? "selected" : ""}>DKK (kr)</option>
             <option value="eur" ${S.cur === "eur" ? "selected" : ""}>EUR (€)</option>
             <option value="usd" ${S.cur === "usd" ? "selected" : ""}>USD ($)</option>
+          </select>
+        </label>
+        <label style="max-width:210px">
+          Price Source (Cards &amp; Boxes)
+          <select id="priceSource" data-act="priceSource">
+            <option value="eur" ${(S.priceSource || "eur") === "eur" ? "selected" : ""}>Cardmarket (EUR)</option>
+            <option value="usd" ${S.priceSource === "usd" ? "selected" : ""}>TCGplayer (USD)</option>
           </select>
         </label>
 
@@ -1283,7 +1291,7 @@ function calcArenaEv(evKey, gameWinPct) {
   const draftVal = (Number(ui.arenaDraftCardsVal) || 0) * (ev.isDirect ? 2 : 1);
   const rate = Math.max(1, Number(ui.arenaGemsPerDollar) || 200);
   const boxValUsd = ev.isDirect ? Number(ui.arenaDirectBoxUsd) || 0 : 0;
-  const boxValGems = boxValUsd * rate;
+  const boxValGems = ev.isDirect ? boxPriceToGems(ui.arenaDirectBoxUsd) : 0;
   const playInVal = ui.arenaIncludePlayIn ? 200 : 0;
 
   let expGems = 0;
@@ -1356,10 +1364,10 @@ function gemsToUsdStr(gems, signedMode = false) {
   return `${prefix}$${Math.abs(usd).toFixed(2)}`;
 }
 
-function gemsToUserPriceStr(gems) {
+function gemsToUserPriceStr(gems, signedMode = false) {
   const bundlePrice = getGemBundlePriceInCur();
   const userCost = (gems / 20000) * bundlePrice;
-  return money(userCost);
+  return signedMode ? signed(userCost) : money(userCost);
 }
 
 export function renderArenaEvView(resultsOnly = false) {
@@ -1409,18 +1417,22 @@ export function renderArenaEvView(resultsOnly = false) {
 
   const outcomeRows = rows
     .map((r) => {
+      const shortBoxLabel = (ev.boosterLabel || "").replace(
+        /\s*Booster\b/i,
+        "",
+      );
       const boxStr =
         r.boxes > 0
-          ? `<span class="badge" style="margin-left:4px">${r.boxes}× ${esc(ev.boosterLabel)} Box</span>`
+          ? `<span class="badge" style="margin-left:0;white-space:nowrap">${r.boxes}× ${esc(shortBoxLabel)}</span>`
           : "–";
       return `<tr>
-        <td><b>${r.label}</b></td>
+        <td style="white-space:nowrap"><b>${r.label}</b></td>
         <td>${(r.prob * 100).toFixed(1)}%</td>
         <td>${r.gems.toLocaleString()}</td>
         <td>${Number.isInteger(r.packs) ? r.packs : r.packs.toFixed(2)}</td>
         ${ev.isDirect ? `<td>${boxStr}</td>` : ""}
-        <td>${Math.round(r.totalReturnGems).toLocaleString()}g</td>
-        <td class="${cls(r.netGems)}"><b>${signedGems(r.netGems)}</b>${ev.isDirect ? ` <small>(${gemsToUsdStr(r.netGems, true)})</small>` : ""}</td>
+        <td style="white-space:nowrap">${Math.round(r.totalReturnGems).toLocaleString()}g</td>
+        <td style="white-space:nowrap" class="${cls(r.netGems)}"><b>${signedGems(r.netGems)}</b>${ev.isDirect ? ` <small>(${gemsToUserPriceStr(r.netGems, true)})</small>` : ""}</td>
       </tr>`;
     })
     .join("");
@@ -1429,11 +1441,12 @@ export function renderArenaEvView(resultsOnly = false) {
       <small style="font-size:14px;font-weight:400;color:var(--mut)">Expected net value per run</small>
       <div class="big ${cls(expNetGems)}">
         ${signedGems(expNetGems)}
-        ${ev.isDirect ? `<span style="font-size:18px;margin-left:6px">(${gemsToUsdStr(expNetGems, true)})</span>` : ""}
+        ${ev.isDirect ? `<span style="font-size:18px;margin-left:6px">(${gemsToUserPriceStr(expNetGems, true)})</span>` : ""}
       </div>
 
       <div class="stats" style="margin-top:12px">
-        <span>Entry Cost<b>${Math.round(entryGems).toLocaleString()} gems (${gemsToUserPriceStr(entryGems)})</b></span>
+        <span>Entry Cost<b>${Math.round(entryGems).toLocaleString()} gems${ev.isDirect ? ` (${gemsToUserPriceStr(entryGems)})` : ""}</b></span>
+        <span>Expected Total Return<b>${Math.round(expTotalGems).toLocaleString()} gems${ev.isDirect ? ` (${gemsToUserPriceStr(expTotalGems)})` : ""}</b></span>
         <span>Avg Gems Won<b class="${cls(expNetGemsOnly)}">${Math.round(expGems).toLocaleString()} (${signedGems(expNetGemsOnly)})</b></span>
       </div>
       ${
@@ -1467,7 +1480,7 @@ export function renderArenaEvView(resultsOnly = false) {
         </div>
         <div style="margin-top:14px;display:flex;flex-direction:column;gap:4px">
           <small class="help-text">
-            <b>Break-Even</b> includes gem prizes, reward packs (${ui.arenaPackVal}g each), opened pool cards${ev.type === "bo3_3" ? ", and Play-In Points" : ""}${ev.isDirect ? `, and booster boxes (${Math.round(Number(ui.arenaDirectBoxUsd) * (Number(ui.arenaGemsPerDollar) || 200)).toLocaleString()}g each)` : ""}.
+            <b>Break-Even</b> includes gem prizes, reward packs (${ui.arenaPackVal}g each), opened pool cards${ev.type === "bo3_3" ? ", and Play-In Points" : ""}${ev.isDirect ? `, and booster boxes (${Math.round(boxPriceToGems(ui.arenaDirectBoxUsd)).toLocaleString()}g each)` : ""}
           </small>
           <small class="help-text">
             <b>Go Infinite</b> counts raw gem prizes only.
@@ -1485,7 +1498,7 @@ export function renderArenaEvView(resultsOnly = false) {
       el.addEventListener("mouseenter", () => {
         const wr = Number(el.dataset.wr);
         const net = Number(el.dataset.net);
-        tip.innerHTML = `Win Rate: <b>${wr}%</b><br>Expected Net EV: <b class="${cls(net)}">${signedGems(net)}</b>${ev.isDirect ? ` <small>(${gemsToUsdStr(net, true)})</small>` : ""}`;
+        tip.innerHTML = `Win Rate: <b>${wr}%</b><br>Expected Net EV: <b class="${cls(net)}">${signedGems(net)}</b>${ev.isDirect ? ` <small>(${gemsToUserPriceStr(net, true)})</small>` : ""}`;
         tip.style.display = "block";
         const pct = (wr - 30) / 50;
         tip.style.left = pct > 0.65 ? "auto" : Math.max(8, pct * 75) + "%";
@@ -1502,10 +1515,11 @@ export function renderArenaEvView(resultsOnly = false) {
     const resHost = $("#arenaResults");
     if (resHost) {
       resHost.innerHTML = resultsHtml;
+      bindEvChartTip();
       return;
     }
   }
-
+  const vendorCurLabel = (S.priceSource || "eur") === "eur" ? "EUR" : "USD";
   const directControls = ev.isDirect
     ? `
       <div class="row-flex" style="margin:0 0 18px;padding:12px;border:1px solid var(--bd);border-radius:8px;flex-wrap:wrap;gap:14px;align-items:end">
@@ -1529,7 +1543,7 @@ export function renderArenaEvView(resultsOnly = false) {
         </label>
         <div style="display:flex;gap:8px;align-items:end">
           <label style="max-width:130px">
-            Box Price (USD)
+            Box Price (USD $)
             <input type="number" min="0" max="5000" step="1" value="${ui.arenaDirectBoxUsd}" data-act="arenaDirectBoxUsd">
           </label>
           <button type="button" id="fetchBoxPriceBtn" data-act="fetchArenaBoxPrice">Fetch Price</button>
@@ -1578,4 +1592,5 @@ export function renderArenaEvView(resultsOnly = false) {
         ${resultsHtml}
       </div>
   `;
+  bindEvChartTip();
 }
