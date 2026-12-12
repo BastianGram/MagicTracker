@@ -1575,17 +1575,6 @@ export function renderArenaEvView(resultsOnly = false) {
           Pack Value (gems)
           <input type="number" min="0" max="10000" step="10" value="${ui.arenaPackVal}" data-act="arenaPackVal">
         </label>
-        ${
-          ev.isDirect
-            ? `<label style="max-width:165px">
-                Sealed Pool (gems)
-                <input type="number" min="0" max="10000" step="25" value="${ui.arenaDirectPoolVal}" data-act="arenaDirectPoolVal">
-              </label>`
-            : `<label style="max-width:165px">
-                Drafted Cards (gems)
-                <input type="number" min="0" max="10000" step="25" value="${ui.arenaDraftCardsVal}" data-act="arenaDraftCardsVal">
-              </label>`
-        }
       </div>
 
       <div id="arenaResults">

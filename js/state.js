@@ -68,7 +68,6 @@ export function switchUserState(uid) {
   ui.guestDismissed = false;
   save(true);
 }
-
 export const ui = {
   search: "",
   filter: "all",
@@ -88,8 +87,21 @@ export const ui = {
   },
   arenaEntryCurrency: "gems",
   arenaPackVal: 20,
-  arenaDraftCardsVal: 60,
-  arenaDirectPoolVal: 120,
+  _arenaDraftCardsVal: null,
+  _arenaDirectPoolVal: null,
+  get arenaDraftCardsVal() {
+    return this._arenaDraftCardsVal ?? this.arenaPackVal * 3;
+  },
+  set arenaDraftCardsVal(v) {
+    this._arenaDraftCardsVal = v;
+  },
+
+  get arenaDirectPoolVal() {
+    return this._arenaDirectPoolVal ?? this.arenaPackVal * 6;
+  },
+  set arenaDirectPoolVal(v) {
+    this._arenaDirectPoolVal = v;
+  },
   arenaIncludePlayIn: true,
   arenaDirectUniverse: "uw", // 'uw' (6,000 gems) or 'ub' (8,000 gems)
   arenaDirectBooster: "play", // 'play' or 'collector'
