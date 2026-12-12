@@ -8,6 +8,7 @@ import {
   switchUserState,
   setGemsPerDollarFromBundle,
   applySavedWinRateForEvent,
+  applyTheme,
 } from "./state.js";
 import {
   addCards,
@@ -45,7 +46,7 @@ import {
 } from "./views.js";
 
 let isSignedIn = !!JSON.parse(localStorage.getItem("dvt-auth") || "null")?.uid;
-
+applyTheme();
 function syncUrlFromState() {
   if (renderLandingHero(isSignedIn)) return;
 
@@ -145,6 +146,7 @@ onAuthChange((auth) => {
   renderAuthBar();
   fillCfg();
   render();
+  applyTheme();
   if (auth) pull();
 });
 document.addEventListener("dvt:rerender", render);
@@ -297,6 +299,10 @@ document.addEventListener("click", async (e) => {
     }
   } else if (a === "fetchArenaBoxPrice") {
     await triggerFetchArenaBoxPrice();
+  } else if (a === "toggleTheme") {
+    S.theme = (S.theme || "dark") === "dark" ? "light" : "dark";
+    applyTheme();
+    render();
   }
 });
 

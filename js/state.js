@@ -23,6 +23,7 @@ function readStateFor(uid) {
   } catch (e) {}
 
   const next = raw || { cur: "dkk", sessions: [], active: null };
+  next.theme = next.theme || "dark";
   next.rates = next.rates || { ...DEFAULT_RATES };
   next.priceSource = next.priceSource || "eur";
   next.arenaWinRates = next.arenaWinRates || {
@@ -129,6 +130,10 @@ export function applySavedWinRateForEvent(evKey) {
   const saved = S.arenaWinRates?.[evKey];
   ui.arenaWinRate =
     typeof saved === "number" && Number.isFinite(saved) ? saved : 50;
+}
+
+export function applyTheme() {
+  document.documentElement.dataset.theme = S.theme || "dark";
 }
 
 export const money = (n) =>

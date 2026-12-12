@@ -209,6 +209,13 @@ export function renderSettingsView() {
           Default Pack Value (gems)
           <input type="number" min="0" max="10000" step="10" value="${ui.arenaPackVal}" data-act="arenaPackVal">
         </label>
+
+        <div style="display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mut);max-width:160px">
+          <span>Theme</span>
+          <button type="button" data-act="toggleTheme">
+            ${(S.theme || "dark") === "dark" ? "Dark Mode" : "Light Mode"}
+          </button>
+        </div>
       </div>
       <small id="gemRatePreview" style="color:var(--mut)">
         Equals <b>${Math.round(ui.arenaGemsPerDollar)} gems</b> per $1 USD

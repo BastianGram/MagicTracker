@@ -1,4 +1,18 @@
 :root {
+  --bg: #12161b;
+  --card: #1a2027;
+  --tx: #e8ecf0;
+  --mut: #8b97a5;
+  --bd: #2c353f;
+  --pos: #4cc38a;
+  --neg: #ff7d70;
+  --acc: #4fd1c5;
+  --acc-soft: rgba(79, 209, 197, 0.14);
+  --spend: #f59e0b;
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
   --bg: #eef1f4;
   --card: #fff;
   --tx: #14181d;
@@ -10,22 +24,6 @@
   --acc-soft: rgba(15, 118, 110, 0.12);
   --spend: #d97706;
   color-scheme: light;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #12161b;
-    --card: #1a2027;
-    --tx: #e8ecf0;
-    --mut: #8b97a5;
-    --bd: #2c353f;
-    --pos: #4cc38a;
-    --neg: #ff7d70;
-    --acc: #4fd1c5;
-    --acc-soft: rgba(79, 209, 197, 0.14);
-    --spend: #f59e0b;
-    color-scheme: dark;
-  }
 }
 
 * {
@@ -156,14 +154,12 @@ h2 {
 
 .tab-btn.active {
   background: var(--acc);
-  color: #fff;
+  color: #06201d;
   font-weight: 600;
 }
 
-@media (prefers-color-scheme: dark) {
-  .tab-btn.active {
-    color: #06201d;
-  }
+[data-theme="light"] .tab-btn.active {
+  color: #fff;
 }
 
 .tab-badge {
@@ -229,17 +225,16 @@ button:hover {
   border-color: var(--acc);
 }
 
+/* button.primary */
 button.primary {
   background: var(--acc);
   border-color: var(--acc);
-  color: #fff;
+  color: #06201d;
   font-weight: 600;
 }
 
-@media (prefers-color-scheme: dark) {
-  button.primary {
-    color: #06201d;
-  }
+[data-theme="light"] button.primary {
+  color: #fff;
 }
 
 button:disabled {
@@ -856,11 +851,9 @@ input[type="number"] {
 .icon-btn.active {
   background: var(--acc);
   border-color: var(--acc);
-  color: #fff;
+  color: #06201d;
 }
 
-@media (prefers-color-scheme: dark) {
-  .icon-btn.active {
-    color: #06201d;
-  }
+[data-theme="light"] .icon-btn.active {
+  color: #fff;
 }
