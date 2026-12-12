@@ -35,10 +35,47 @@ import {
 
 let isSignedIn = !!JSON.parse(localStorage.getItem("dvt-auth") || "null")?.uid;
 
+function syncUrlFromState() {
+  if (renderLandingHero(isSignedIn)) return;
+
+  let path = `/${S.tab || "overview"}`;
+  if (S.tab === "drafts" && S.active) {
+    path += `/${encodeURIComponent(S.active)}`;
+  } else if (S.tab === "arena" && ui.arenaEvent) {
+    path += `/${encodeURIComponent(ui.arenaEvent)}`;
+  }
+
+  const nextHash = `#${path}`;
+  if (window.location.hash !== nextHash) {
+    history.pushState(null, "", nextHash);
+  }
+}
+
+function applyStateFromUrl() {
+  const raw = window.location.hash.replace(/^#\/?/, "");
+  if (!raw) return false;
+
+  const [tab, sub] = raw.split("/").map(decodeURIComponent);
+  const validTabs = new Set(["overview", "drafts", "cards", "arena"]);
+  if (!validTabs.has(tab)) return false;
+
+  ui.guestDismissed = true;
+  S.tab = tab;
+
+  if (tab === "drafts") {
+    S.active = sub || null;
+  } else if (tab === "arena" && sub) {
+    const validEvents = new Set(["premier", "quick", "traditional", "direct"]);
+    if (validEvents.has(sub)) ui.arenaEvent = sub;
+  }
+  return true;
+}
+
 export function render() {
   $("#cur").value = S.cur;
 
   if (renderLandingHero(isSignedIn)) {
+    syncUrlFromState();
     renderModal();
     save();
     return;
@@ -71,6 +108,7 @@ export function render() {
     renderArenaEvView();
   }
 
+  syncUrlFromState();
   renderModal();
   save();
 }
@@ -400,9 +438,14 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden) pull();
 });
 
+window.addEventListener("popstate", () => {
+  if (applyStateFromUrl()) render();
+});
+
 $("#setcode").value = S.lastSet || "";
 renderAuthBar();
 fillCfg();
+applyStateFromUrl();
 render();
 loadRates(render);
 pull();

@@ -1366,10 +1366,6 @@ export function renderArenaEvView(resultsOnly = false) {
   host.innerHTML = `
     <section class="card">
       <div class="section-head">
-        <div>
-          <h2>${esc(ev.name)}</h2>
-          <small style="color:var(--mut)">${esc(ev.subtitle)} · Entry: ${ev.gemEntry.toLocaleString()} gems${ev.goldEntry ? ` or ${ev.goldEntry.toLocaleString()} gold` : " (Gems only)"}</small>
-        </div>
         <div class="seg" role="group" aria-label="Arena event type">
           <button type="button" class="seg-btn ${ui.arenaEvent === "premier" ? "active" : ""}" data-act="arenaEvent" data-ev="premier">Premier Draft</button>
           <button type="button" class="seg-btn ${ui.arenaEvent === "quick" ? "active" : ""}" data-act="arenaEvent" data-ev="quick">Quick Draft</button>
