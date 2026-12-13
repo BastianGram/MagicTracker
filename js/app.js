@@ -12,6 +12,7 @@ import {
   sessionsFor,
   sessionPlatform,
   ARENA_EVENT_ENTRY,
+  ARENA_FORMAT_LABELS,
 } from "./state.js";
 import {
   addCards,
@@ -286,6 +287,9 @@ document.addEventListener("click", async (e) => {
   } else if (a === "chartMode") {
     S.chartMode = t.dataset.mode;
     render();
+  } else if (a === "arenaOverviewFilter") {
+    ui.arenaOverviewFilter = t.dataset.ev || "all";
+    render();
   } else if (a === "openDraftFromOverview") {
     const target = S.sessions.find((x) => x.id === t.dataset.id);
     if (target) S.section = sessionPlatform(target);
@@ -303,7 +307,7 @@ document.addEventListener("click", async (e) => {
         eventType: "premier",
         directUniverse: ui.arenaDirectUniverse || "uw",
         directBooster: ui.arenaDirectBooster || "play",
-        name: "Arena Draft " + (count + 1),
+        name: ARENA_FORMAT_LABELS.premier,
         date: new Date().toISOString().slice(0, 10),
         entryGems: 1500,
         gemsWon: 0,
@@ -520,6 +524,7 @@ document.addEventListener("change", (e) => {
     if ((s.entryGems || 0) === prevDefault) {
       s.entryGems = nextDefault;
     }
+    s.name = ARENA_FORMAT_LABELS[s.eventType] || "Premier Draft";
     applyArenaPayout(s);
   } else if (a === "arenaSessionDirectUniverse" && s) {
     const prevDefault = s.directUniverse === "ub" ? 8000 : 6000;

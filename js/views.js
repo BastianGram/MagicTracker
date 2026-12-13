@@ -20,6 +20,8 @@ import {
   gemsToUserPriceStr,
   arenaSessionValueGems,
   arenaSessionNetGems,
+  ARENA_FORMAT_LABELS,
+  arenaSessionLabel,
 } from "./state.js";
 import { backfillMissingImages } from "./scryfall.js";
 
@@ -325,13 +327,6 @@ export function buildAllCards(groupIdentical = true) {
   return [...map.values()];
 }
 
-const ARENA_FORMAT_LABELS = {
-  premier: "Premier Draft",
-  quick: "Quick Draft",
-  traditional: "Traditional Draft",
-  direct: "Arena Direct",
-};
-
 const formatPacks = (p) => {
   const n = Number(p) || 0;
   return Number.isInteger(n) ? String(n) : n.toFixed(2);
@@ -439,7 +434,7 @@ function renderOnlineDraftListTable(list) {
       const v = arenaSessionValueGems(s);
       const entry = s.entryGems || 0;
       const net = v - entry;
-      const fmtLabel = ARENA_FORMAT_LABELS[s.eventType] || "Draft";
+      const fmtLabel = arenaSessionLabel(s);
       tv += v;
       tp += entry;
       tg += s.gemsWon || 0;
@@ -452,7 +447,7 @@ function renderOnlineDraftListTable(list) {
       if (s.packsWon) wonParts.push(`${formatPacks(s.packsWon)}p`);
       if (s.boxesWon) wonParts.push(`${s.boxesWon} box`);
       return `<tr class="row ${s.id === S.active ? "on" : ""}" data-act="open" data-id="${s.id}">
-        <td>${esc(s.name)} <span class="badge">${esc(fmtLabel)}</span><br><small>${esc(s.date)}</small></td>
+        <td>${esc(fmtLabel)}<br><small>${esc(s.date)}</small></td>
         <td class="${recordClass(s)}">${formatRecord(s)}</td>
         <td>${Math.round(v).toLocaleString()}g<br><small>${wonParts.join(" · ")}</small></td>
         <td>${entry.toLocaleString()}g</td>
@@ -560,8 +555,8 @@ function renderOnlineDraftsView(list) {
         const entry = s.entryGems || 0;
         const d = v - entry;
         return `<tr class="row" data-act="open" data-id="${s.id}">
-          <td>${esc(s.name)}<br><small>${esc(s.date)}</small></td>
-          <td>${esc(ARENA_FORMAT_LABELS[s.eventType] || "Draft")}</td>
+          <td>${esc(arenaSessionLabel(s))}</td>
+          <td>${esc(s.date)}</td>
           <td class="${recordClass(s)}">${formatRecord(s, true)}</td>
           <td>${entry.toLocaleString()}g</td>
           <td>${(s.gemsWon || 0).toLocaleString()}g · ${formatPacks(s.packsWon)}p${s.boxesWon ? ` · ${s.boxesWon} box` : ""}</td>
@@ -584,7 +579,7 @@ function renderOnlineDraftsView(list) {
       </div>
       <div class="wrap" style="margin-top:14px">
         <table>
-          <tr><th>Event</th><th>Format</th><th>Record</th><th>Entry</th><th>Prizes</th><th>Net +/−</th></tr>
+          <tr><th>Event</th><th>Date</th><th>Record</th><th>Entry</th><th>Prizes</th><th>Net +/−</th></tr>
           ${summaryRows}
         </table>
       </div>
@@ -609,8 +604,6 @@ function renderOnlineDraftsView(list) {
   $("#sess").innerHTML = `
     <div class="card">
       <div class="row-flex" style="margin-bottom:14px">
-        <label style="flex:1;min-width:160px">Name<input value="${esc(s.name)}" data-act="name"></label>
-        <label>Date<input type="date" value="${esc(s.date)}" data-act="date"></label>
         <label>Format
           <select data-act="arenaSessionEventType">
             <option value="premier" ${s.eventType === "premier" ? "selected" : ""}>Premier Draft</option>
@@ -619,6 +612,7 @@ function renderOnlineDraftsView(list) {
             <option value="direct" ${s.eventType === "direct" ? "selected" : ""}>Arena Direct</option>
           </select>
         </label>
+        <label>Date<input type="date" value="${esc(s.date)}" data-act="date"></label>
         <label style="max-width:130px">Entry (Gems)<input type="number" min="0" step="50" value="${entry}" data-act="entryGems"></label>
       </div>
       ${
@@ -827,12 +821,20 @@ export function renderDraftsView() {
 export function renderOverview() {
   const section = S.section === "online" ? "online" : "paper";
   const isOnline = section === "online";
-  const list = sessionsFor(section);
-  if (isOnline) list.forEach(applyArenaPayout);
+  const allSectionSessions = sessionsFor(section);
+  if (isOnline) allSectionSessions.forEach(applyArenaPayout);
+  const evFilter = isOnline ? ui.arenaOverviewFilter || "all" : "all";
+  const list =
+    isOnline && evFilter !== "all"
+      ? allSectionSessions.filter(
+          (s) => (s.eventType || "premier") === evFilter,
+        )
+      : allSectionSessions;
   const fmt = isOnline ? (n) => Math.round(n).toLocaleString() + "g" : money;
   const fmtSigned = isOnline ? signedGems : signed;
   const sessionVal = (s) => (isOnline ? arenaSessionValueGems(s) : val(s));
   const sessionPaid = (s) => (isOnline ? s.entryGems || 0 : paidIn(s));
+  const displayName = (s) => (isOnline ? arenaSessionLabel(s) : s.name);
 
   document
     .querySelectorAll('[data-act="chartMode"]')
@@ -844,13 +846,17 @@ export function renderOverview() {
   const summaryEl = $("#overviewSummary");
   const titleEl = $("#overviewChartTitle");
   if (titleEl) {
+    const evPrefix =
+      isOnline && evFilter !== "all"
+        ? `${ARENA_FORMAT_LABELS[evFilter] || "Arena"} — `
+        : "";
     if (viewMode === "performance") {
       titleEl.textContent = isOnline
-        ? "Arena Win Rate Over Time"
+        ? `${evPrefix}Arena Win Rate Over Time`
         : "Draft Win Rate Over Time";
     } else {
       titleEl.textContent = isOnline
-        ? "Gems Spent vs. Value Won Over Time"
+        ? `${evPrefix}Gems Spent vs. Value Won Over Time`
         : "Money Spent vs. Card Value Over Time";
     }
   }
@@ -860,8 +866,17 @@ export function renderOverview() {
     modeBar = document.createElement("div");
     modeBar.id = "overviewModeBar";
     modeBar.style.cssText =
-      "display:flex;justify-content:flex-end;margin-bottom:14px";
-    modeBar.innerHTML = `<button type="button" id="overviewToggleBtn"></button>`;
+      "display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px";
+    modeBar.innerHTML = `
+      <div id="arenaOverviewFilter" class="seg" role="group" aria-label="Filter Arena events" style="display:none">
+        <button type="button" class="seg-btn" data-act="arenaOverviewFilter" data-ev="all">All Events</button>
+        <button type="button" class="seg-btn" data-act="arenaOverviewFilter" data-ev="premier">Premier</button>
+        <button type="button" class="seg-btn" data-act="arenaOverviewFilter" data-ev="quick">Quick</button>
+        <button type="button" class="seg-btn" data-act="arenaOverviewFilter" data-ev="traditional">Traditional</button>
+        <button type="button" class="seg-btn" data-act="arenaOverviewFilter" data-ev="direct">Arena Direct</button>
+      </div>
+      <button type="button" id="overviewToggleBtn" style="margin-left:auto"></button>
+    `;
     summaryEl.parentElement.insertBefore(modeBar, summaryEl);
 
     $("#overviewToggleBtn").addEventListener("click", () => {
@@ -869,6 +884,13 @@ export function renderOverview() {
         (S.overviewView || "value") === "value" ? "performance" : "value";
       save(true);
       renderOverview();
+    });
+  }
+  const filterWrap = $("#arenaOverviewFilter");
+  if (filterWrap) {
+    filterWrap.style.display = isOnline ? "" : "none";
+    filterWrap.querySelectorAll("[data-ev]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.ev === evFilter);
     });
   }
   const toggleBtn = $("#overviewToggleBtn");
@@ -888,11 +910,12 @@ export function renderOverview() {
 
   if (!list.length) {
     summaryEl.innerHTML = "";
-    $("#chartWrap").innerHTML = `<div class="empty">${
-      isOnline
+    const emptyMsg = !isOnline
+      ? "Add some paper drafts to see your stats over time."
+      : evFilter === "all"
         ? "Add some Arena drafts to see your stats over time."
-        : "Add some paper drafts to see your stats over time."
-    }</div>`;
+        : `No ${ARENA_FORMAT_LABELS[evFilter] || "matching"} events logged yet.`;
+    $("#chartWrap").innerHTML = `<div class="empty">${esc(emptyMsg)}</div>`;
     $("#bestEvents").innerHTML = `<div class="empty">No events yet.</div>`;
     $("#worstEvents").innerHTML = `<div class="empty">No events yet.</div>`;
     if (wrCard) wrCard.innerHTML = "";
@@ -929,7 +952,7 @@ export function renderOverview() {
 
     return {
       id: s.id,
-      name: s.name,
+      name: displayName(s),
       date: s.date || "No date",
       paid: S.chartMode === "cumulative" ? cumPaid : p,
       val: S.chartMode === "cumulative" ? cumVal : v,
@@ -959,7 +982,7 @@ export function renderOverview() {
     const m = w + l + d;
     return {
       id: s.id,
-      name: s.name,
+      name: displayName(s),
       date: s.date,
       val: v,
       paid: p,
@@ -1136,7 +1159,7 @@ export function renderOverview() {
           const pct = m > 0 ? ((w / m) * 100).toFixed(0) + "%" : "–";
           const net = sessionVal(s) - sessionPaid(s);
           return `<tr class="row" data-act="openDraftFromOverview" data-id="${s.id}">
-            <td>${esc(s.name)}<br><small>${esc(s.date)}</small></td>
+            <td>${esc(displayName(s))}<br><small>${esc(s.date)}</small></td>
             <td class="${recordClass(s)}"><b>${formatRecord(s)}</b></td>
             <td class="${recordClass(s)}">${pct}</td>
             <td class="${cls(net)}">${fmtSigned(net)}</td>
@@ -1146,7 +1169,7 @@ export function renderOverview() {
 
       wrCard.innerHTML = `
         <div class="section-head">
-          <h2>${isOnline ? "All Arena Drafts Performance" : "All Drafts Performance"}</h2>
+          <h2>${isOnline ? (evFilter !== "all" ? `${ARENA_FORMAT_LABELS[evFilter]} Performance` : "All Arena Drafts Performance") : "All Drafts Performance"}</h2>
           <span class="${winRateCls}" style="font-weight:600">${overallRecStr} · ${overallWinRate} overall</span>
         </div>
         <div class="wrap"><table>

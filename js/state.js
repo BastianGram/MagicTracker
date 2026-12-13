@@ -7,6 +7,21 @@ function storageKey(uid) {
   return uid ? `dvt-user-${uid}` : "dvt-guest";
 }
 
+export const ARENA_FORMAT_LABELS = {
+  premier: "Premier Draft",
+  quick: "Quick Draft",
+  traditional: "Traditional Draft",
+  direct: "Arena Direct",
+};
+
+export function arenaSessionLabel(s) {
+  const base = ARENA_FORMAT_LABELS[s?.eventType] || "Premier Draft";
+  if (s?.eventType !== "direct") return base;
+  const univ = s.directUniverse === "ub" ? "UB" : "UW";
+  const box = s.directBooster === "collector" ? "Collector" : "Play";
+  return `${base} (${univ} · ${box})`;
+}
+
 export const ARENA_EVENT_ENTRY = {
   premier: 1500,
   quick: 750,
@@ -97,6 +112,7 @@ export function switchUserState(uid) {
   ui.guestDismissed = false;
   ui.sectionTab = { paper: "overview", online: "overview" };
   ui.activeBySection = { paper: null, online: null };
+  ui.arenaOverviewFilter = "all";
   save(true);
 }
 export const ui = {
@@ -111,6 +127,7 @@ export const ui = {
   guestDismissed: false,
   sectionTab: { paper: "overview", online: "overview" },
   activeBySection: { paper: null, online: null },
+  arenaOverviewFilter: "all",
   arenaEvent: "direct",
   arenaWinRates: {
     direct: null,
