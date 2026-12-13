@@ -48,6 +48,7 @@ import {
   renderModal,
   renderLandingHero,
   applyArenaPayout,
+  syncSectionSwitchOrder,
 } from "./views.js";
 
 let isSignedIn = !!JSON.parse(localStorage.getItem("dvt-auth") || "null")?.uid;
@@ -147,6 +148,7 @@ export function render() {
   );
   $("#cardsTabBadge").textContent = totalCardCount;
 
+  syncSectionSwitchOrder();
   document.querySelectorAll(".section-btn").forEach((b) => {
     b.classList.toggle("active", b.dataset.section === S.section);
   });
@@ -283,6 +285,13 @@ document.addEventListener("click", async (e) => {
     }
   } else if (a === "tab") {
     S.tab = normalizeTabForSection(S.section, t.dataset.tab);
+    render();
+  } else if (a === "goHome") {
+    const pref = S.preferredSection === "online" ? "online" : "paper";
+    S.section = pref;
+    S.tab = "overview";
+    S.active = null;
+    ui.showAddForm = false;
     render();
   } else if (a === "chartMode") {
     S.chartMode = t.dataset.mode;
@@ -504,7 +513,12 @@ document.addEventListener("change", (e) => {
     return;
   }
   if (a === "cur") S.cur = t.value;
-  else if (a === "qty")
+  else if (a === "preferredSection") {
+    S.preferredSection = t.value === "online" ? "online" : "paper";
+    S.section = S.preferredSection;
+    save();
+    render();
+  } else if (a === "qty")
     s.cards[+t.dataset.i].qty = Math.max(1, parseInt(t.value) || 1);
   else if (a === "foil") s.cards[+t.dataset.i].foil = t.checked;
   else if (a === "paid") s.paidDkk = Math.max(0, parseFloat(t.value) || 0);
@@ -605,6 +619,11 @@ document.addEventListener("change", (e) => {
     ui.arenaDirectBoxSource = "";
     renderArenaEvView(true);
     return;
+  } else if (a === "preferredSection") {
+    S.preferredSection = t.value === "online" ? "online" : "paper";
+    S.section = S.preferredSection;
+    save();
+    render();
   } else if (a === "arenaGemBundlePrice") {
     const val = parseFloat(t.value);
     if (val > 0) setGemsPerDollarFromBundle(val);
@@ -625,6 +644,7 @@ $("#setcode").value = S.lastSet || "";
 renderAuthBar();
 fillCfg();
 applyStateFromUrl();
+syncSectionSwitchOrder();
 render();
 loadRates(render);
 pull();

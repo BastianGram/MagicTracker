@@ -186,6 +186,25 @@ export function renderLandingHero(isSignedIn) {
   return true;
 }
 
+export function syncSectionSwitchOrder() {
+  const switcher = $("#sectionSwitch");
+  if (!switcher) return;
+
+  const paperBtn = switcher.querySelector(
+    '[data-section="paper"], [data-sec="paper"]',
+  );
+  const onlineBtn = switcher.querySelector(
+    '[data-section="online"], [data-sec="online"]',
+  );
+  if (!paperBtn || !onlineBtn) return;
+
+  const first = S.preferredSection === "online" ? onlineBtn : paperBtn;
+  const second = S.preferredSection === "online" ? paperBtn : onlineBtn;
+
+  switcher.appendChild(first);
+  switcher.appendChild(second);
+}
+
 export function renderSettingsView() {
   const host = $("#view-settings");
   if (!host) return;
@@ -203,6 +222,14 @@ export function renderSettingsView() {
             <option value="dkk" ${S.cur === "dkk" ? "selected" : ""}>DKK (kr)</option>
             <option value="eur" ${S.cur === "eur" ? "selected" : ""}>EUR (€)</option>
             <option value="usd" ${S.cur === "usd" ? "selected" : ""}>USD ($)</option>
+          </select>
+        </label>
+
+        <label style="max-width:200px">
+          Default Platform
+          <select id="preferredSection" data-act="preferredSection">
+            <option value="paper" ${(S.preferredSection || "paper") === "paper" ? "selected" : ""}>Paper Magic</option>
+            <option value="online" ${S.preferredSection === "online" ? "selected" : ""}>Online (Arena)</option>
           </select>
         </label>
 

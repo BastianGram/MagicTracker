@@ -71,7 +71,9 @@ function readStateFor(uid) {
   } catch (e) {}
 
   const next = raw || { cur: "dkk", sessions: [], active: null };
-  next.section = next.section === "online" ? "online" : "paper";
+  next.preferredSection =
+    next.preferredSection === "online" ? "online" : "paper";
+  next.section = next.preferredSection;
   next.theme = next.theme || "dark";
   next.rates = next.rates || { ...DEFAULT_RATES };
   next.priceSource = next.priceSource || "eur";
