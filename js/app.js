@@ -455,10 +455,11 @@ document.addEventListener("input", (e) => {
     ui.search = t.value;
     render();
   } else if (a === "arenaWinRate") {
-    ui.arenaWinRate = parseInt(t.value, 10) || 50;
-    const lbl = $("#arenaWrLabel");
-    if (lbl) lbl.textContent = `${ui.arenaWinRate}%`;
-    renderArenaEvView(true);
+    const parsed = parseFloat(t.value);
+    if (Number.isFinite(parsed)) {
+      ui.arenaWinRate = Math.max(0, Math.min(100, parsed));
+      renderArenaEvView(true);
+    }
   } else if (a === "arenaPackVal") {
     ui.arenaPackVal = Math.max(0, parseFloat(t.value) || 0);
     renderArenaEvView(true);
@@ -541,8 +542,7 @@ document.addEventListener("change", (e) => {
   else if (a === "boxUsd" && s) {
     const raw = t.value.trim();
     s.boxUsd = raw === "" ? null : Math.max(0, parseFloat(raw) || 0);
-  }
-  else if (a === "name") s.name = t.value || "Draft";
+  } else if (a === "name") s.name = t.value || "Draft";
   else if (a === "date") s.date = t.value;
   else if (a === "cardFilter") ui.filter = t.value;
   else if (a === "cardSort") ui.sort = t.value;

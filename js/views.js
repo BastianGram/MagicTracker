@@ -39,7 +39,7 @@ function formatRecord(s, includePct = false) {
 
 function buildArenaEvChartSvg(evKey, currentWr, isDirect) {
   const pts = [];
-  for (let wr = 30; wr <= 80; wr += 2) {
+  for (let wr = 30; wr <= 80; wr += 1) {
     const r = calcArenaEv(evKey, wr);
     pts.push({ wr, net: r.expNetGems });
   }
@@ -87,35 +87,36 @@ function buildArenaEvChartSvg(evKey, currentWr, isDirect) {
     .map((p) => `${xAt(p.wr).toFixed(1)},${yAt(p.net).toFixed(1)}`)
     .join(" ");
 
-  const curX = xAt(Math.max(30, Math.min(80, currentWr))).toFixed(1);
+  const clampedWr = Math.max(30, Math.min(80, currentWr));
+  const curX = xAt(clampedWr).toFixed(1);
   const curY = yAt(curRes.expNetGems).toFixed(1);
 
-  const hoverCols = pts
-    .map((p, i) => {
-      const cx = xAt(p.wr).toFixed(1);
-      const cy = yAt(p.net).toFixed(1);
-      return `<g class="arena-ev-pt" data-wr="${p.wr}" data-net="${p.net}">
-        <circle cx="${cx}" cy="${cy}" r="3" fill="var(--acc)" opacity="0.45"/>
-        <rect x="${(xAt(p.wr) - plotW / pts.length / 2).toFixed(1)}" y="${padT}" width="${(plotW / pts.length).toFixed(1)}" height="${plotH}" fill="transparent"/>
-      </g>`;
-    })
+  const guideDots = pts
+    .filter((p) => p.wr % 2 === 0)
+    .map(
+      (p) =>
+        `<circle cx="${xAt(p.wr).toFixed(1)}" cy="${yAt(p.net).toFixed(1)}" r="2.5" fill="var(--acc)" opacity="0.35" pointer-events="none"/>`,
+    )
     .join("");
 
   return `
-    <div id="arenaEvChartWrap" class="chart-wrap" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--bd)">
+    <div id="arenaEvChartWrap" class="chart-wrap" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--bd);user-select:none">
       <div id="arenaEvTip" class="chart-tip"></div>
-      <svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Expected net value by game win rate">
+      <svg id="arenaEvSvg" class="chart-svg" viewBox="0 0 ${W} ${H}" style="cursor:ew-resize;touch-action:none" role="img" aria-label="Expected net value by game win rate — drag point to adjust">
         ${gridLines}
         ${zeroLine}
-        <polyline fill="none" stroke="var(--acc)" stroke-width="2.5" points="${lineCoords}"/>
-        <line x1="${curX}" y1="${padT}" x2="${curX}" y2="${padT + plotH}" stroke="var(--acc)" stroke-dasharray="3,3" opacity="0.65"/>
-        ${hoverCols}
-        <circle cx="${curX}" cy="${curY}" r="5.5" fill="var(--acc)" stroke="var(--bg, #fff)" stroke-width="1.5"/>
+        <polyline fill="none" stroke="var(--acc)" stroke-width="2.5" points="${lineCoords}" pointer-events="none"/>
+        <line id="arenaEvGuideLine" x1="${curX}" y1="${padT}" x2="${curX}" y2="${padT + plotH}" stroke="var(--acc)" stroke-dasharray="3,3" opacity="0.65" pointer-events="none"/>
+        ${guideDots}
+        <g id="arenaEvHandle" style="cursor:grab">
+          <circle cx="${curX}" cy="${curY}" r="14" fill="var(--acc)" opacity="0.16"/>
+          <circle cx="${curX}" cy="${curY}" r="6.5" fill="var(--acc)" stroke="var(--bg, #12161b)" stroke-width="2"/>
+        </g>
         ${xLabels}
       </svg>
       <div class="chart-legend">
-        <span><i class="legend-dot" style="background:var(--acc)"></i>Expected Net EV (${currentWr}% WR: ${signedGems(curRes.expNetGems)}${isDirect ? ` / ${gemsToUserPriceStr(curRes.expNetGems, true)}` : ""})</span>
-        <span><i class="legend-dot" style="background:var(--mut)"></i>Break-Even Line</span>
+        <span><i class="legend-dot" style="background:var(--acc)"></i>Expected Net EV (<b id="arenaLegendWr">${currentWr}%</b> WR: <span id="arenaLegendVal">${signedGems(curRes.expNetGems)}${isDirect ? ` / ${gemsToUserPriceStr(curRes.expNetGems, true)}` : ""}</span>)</span>
+        <span><i class="legend-dot" style="background:var(--mut)"></i>Drag point or click curve to adjust win rate</span>
       </div>
     </div>
   `;
@@ -341,8 +342,7 @@ export function applyArenaPayout(s) {
   });
   const maxTierWins = ev.tiers[ev.tiers.length - 1]?.wins ?? 0;
   const clampedWins = Math.min(maxTierWins, Math.max(0, s.wins || 0));
-  const tier =
-    ev.tiers.find((t) => t.wins === clampedWins) ||
+  const tier = ev.tiers.find((t) => t.wins === clampedWins) ||
     ev.tiers[ev.tiers.length - 1] || {
       gems: 0,
       packs: 0,
@@ -656,7 +656,8 @@ export function renderDraftsView() {
   const section = S.section === "online" ? "online" : "paper";
   const titleEl = $("#draftsTitle");
   if (titleEl) {
-    titleEl.textContent = section === "online" ? "Arena Drafts" : "Paper Drafts";
+    titleEl.textContent =
+      section === "online" ? "Arena Drafts" : "Paper Drafts";
   }
 
   const list = sessionsFor(section);
@@ -1852,24 +1853,78 @@ export function renderArenaEvView(resultsOnly = false) {
     </div>
   `;
 
-  const bindEvChartTip = () => {
+  const bindEvChartInteraction = () => {
     const wrap = $("#arenaEvChartWrap");
+    const svg = $("#arenaEvSvg");
     const tip = $("#arenaEvTip");
-    if (!wrap || !tip) return;
-    wrap.querySelectorAll(".arena-ev-pt").forEach((el) => {
-      el.addEventListener("mouseenter", () => {
-        const wr = Number(el.dataset.wr);
-        const net = Number(el.dataset.net);
-        tip.innerHTML = `Win Rate: <b>${wr}%</b><br>Expected Net EV: <b class="${cls(net)}">${signedGems(net)}</b>${ev.isDirect ? ` <small>(${gemsToUserPriceStr(net, true)})</small>` : ""}`;
-        tip.style.display = "block";
-        const pct = (wr - 30) / 50;
-        tip.style.left = pct > 0.65 ? "auto" : Math.max(8, pct * 75) + "%";
-        tip.style.right = pct > 0.65 ? "8px" : "auto";
-        tip.style.top = "8px";
-      });
+    if (!wrap || !svg || !tip) return;
+
+    const padL = 68,
+      padR = 20,
+      W = 760;
+    const plotW = W - padL - padR;
+
+    const clientXToWr = (clientX) => {
+      const currentSvg = $("#arenaEvSvg") || svg;
+      const rect = currentSvg.getBoundingClientRect();
+      if (!rect.width) return ui.arenaWinRate;
+      const svgX = ((clientX - rect.left) / rect.width) * W;
+      const ratio = (svgX - padL) / plotW;
+      return Math.round(Math.max(30, Math.min(80, 30 + ratio * 50)));
+    };
+
+    const showTipForWr = (wr) => {
+      const currentTip = $("#arenaEvTip");
+      if (!currentTip) return;
+      const r = calcArenaEv(ui.arenaEvent, wr);
+      currentTip.innerHTML = `Win Rate: <b>${wr}%</b><br>Expected Net EV: <b class="${cls(r.expNetGems)}">${signedGems(r.expNetGems)}</b>${ev.isDirect ? ` <small>(${gemsToUserPriceStr(r.expNetGems, true)})</small>` : ""}`;
+      currentTip.style.display = "block";
+      const pct = (wr - 30) / 50;
+      currentTip.style.left = pct > 0.65 ? "auto" : Math.max(8, pct * 75) + "%";
+      currentTip.style.right = pct > 0.65 ? "8px" : "auto";
+      currentTip.style.top = "8px";
+    };
+
+    let dragging = false;
+
+    const applyWrFromPointer = (clientX) => {
+      const nextWr = clientXToWr(clientX);
+      if (nextWr !== ui.arenaWinRate) {
+        ui.arenaWinRate = nextWr;
+        const wrInput = $("#arenaWrInput");
+        if (wrInput) wrInput.value = nextWr;
+        renderArenaEvView(true);
+      }
+      showTipForWr(nextWr);
+    };
+
+    svg.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      dragging = true;
+      applyWrFromPointer(e.clientX);
+
+      const onMove = (evMove) => {
+        if (dragging) applyWrFromPointer(evMove.clientX);
+      };
+      const onUp = () => {
+        dragging = false;
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onUp);
+      };
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onUp);
     });
+
+    svg.addEventListener("pointermove", (e) => {
+      if (!dragging) {
+        showTipForWr(clientXToWr(e.clientX));
+      }
+    });
+
     wrap.addEventListener("mouseleave", () => {
-      tip.style.display = "none";
+      if (!dragging) tip.style.display = "none";
     });
   };
 
@@ -1877,11 +1932,11 @@ export function renderArenaEvView(resultsOnly = false) {
     const resHost = $("#arenaResults");
     if (resHost) {
       resHost.innerHTML = resultsHtml;
-      bindEvChartTip();
+      bindEvChartInteraction();
       return;
     }
   }
-  const vendorCurLabel = (S.priceSource || "eur") === "eur" ? "EUR" : "USD";
+
   const directControls = ev.isDirect
     ? `
       <div class="row-flex" style="margin:0 0 18px;padding:12px;border:1px solid var(--bd);border-radius:8px;flex-wrap:wrap;gap:14px;align-items:end">
@@ -1929,11 +1984,11 @@ export function renderArenaEvView(resultsOnly = false) {
       ${directControls}
 
       <div class="row-flex" style="margin:14px 0 18px;flex-wrap:wrap;gap:14px;align-items:end">
-        <label style="min-width:220px;flex:1">
-          Game Win Rate: <b id="arenaWrLabel">${ui.arenaWinRate}%</b>
-          <input type="range" id="arenaWrSlider" min="30" max="80" step="1" value="${ui.arenaWinRate}" data-act="arenaWinRate">
+        <label style="max-width:155px">
+          Game Win Rate (%)
+          <input type="number" id="arenaWrInput" min="0" max="100" step="0.5" value="${ui.arenaWinRate}" data-act="arenaWinRate">
         </label>
-        <label style="max-width:140px">
+        <label style="max-width:155px">
           Pack Value (gems)
           <input type="number" min="0" max="10000" step="10" value="${ui.arenaPackVal}" data-act="arenaPackVal">
         </label>
@@ -1943,5 +1998,5 @@ export function renderArenaEvView(resultsOnly = false) {
         ${resultsHtml}
       </div>
   `;
-  bindEvChartTip();
+  bindEvChartInteraction();
 }
