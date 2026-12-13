@@ -1,4 +1,4 @@
-import { $, S, cur } from "./state.js";
+import { $, S, cur, normalizeSession } from "./state.js";
 import { FIREBASE_CONFIG, getAuth, getValidAuth } from "./auth.js";
 
 let renderCallback = () => {};
@@ -47,6 +47,7 @@ export function merge(rem) {
   S.del = del;
   S.sessions = Object.values(m)
     .filter((s) => !(del[s.id] > (s.u || 0)))
+    .map((s) => normalizeSession(s, S.rates, S.cur))
     .sort((a, b) => b.id.localeCompare(a.id));
   if (S.active !== "ALL" && !cur()) S.active = null;
   renderCallback();

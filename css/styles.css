@@ -51,9 +51,38 @@ header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
   gap: 12px;
   flex-wrap: wrap;
+}
+
+.section-switch {
+  background: var(--card);
+  border-radius: 9px;
+  padding: 3px;
+  gap: 3px;
+}
+
+.section-btn {
+  padding: 5px 12px;
+  font-size: 13.5px;
+  font-weight: 500;
+  border-radius: 6px;
+}
+
+.section-btn.active {
+  background: var(--acc-soft);
+  color: var(--acc);
+  border: 1px solid rgba(79, 209, 197, 0.35);
+  box-shadow: none;
+}
+
+[data-theme="light"] .section-btn.active {
+  border-color: rgba(15, 118, 110, 0.35);
+}
+
+.subnav {
+  margin-bottom: 16px;
 }
 
 .header-left,
@@ -170,7 +199,8 @@ h2 {
   font-variant-numeric: tabular-nums;
 }
 
-.tab-btn.active .tab-badge {
+.tab-btn.active .tab-badge,
+.tab-btn.active .badge {
   background: rgba(0, 0, 0, 0.2);
   color: inherit;
 }

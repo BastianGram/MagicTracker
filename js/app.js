@@ -9,6 +9,9 @@ import {
   setGemsPerDollarFromBundle,
   applySavedWinRateForEvent,
   applyTheme,
+  sessionsFor,
+  sessionPlatform,
+  ARENA_EVENT_ENTRY,
 } from "./state.js";
 import {
   addCards,
@@ -43,17 +46,28 @@ import {
   renderSettingsView,
   renderModal,
   renderLandingHero,
+  applyArenaPayout,
 } from "./views.js";
 
 let isSignedIn = !!JSON.parse(localStorage.getItem("dvt-auth") || "null")?.uid;
 applyTheme();
+function normalizeTabForSection(section, tab) {
+  if (tab === "settings") return "settings";
+  if (section === "online" && tab === "cards") return "overview";
+  if (section === "paper" && tab === "arena") return "overview";
+  const valid = new Set(["overview", "drafts", "cards", "arena", "settings"]);
+  return valid.has(tab) ? tab : "overview";
+}
+
 function syncUrlFromState() {
   if (renderLandingHero(isSignedIn)) return;
 
-  let path = `/${S.tab || "overview"}`;
-  if (S.tab === "drafts" && S.active) {
+  const sec = S.section === "online" ? "online" : "paper";
+  const tab = normalizeTabForSection(sec, S.tab || "overview");
+  let path = tab === "settings" ? "/settings" : `/${sec}/${tab}`;
+  if (tab === "drafts" && S.active) {
     path += `/${encodeURIComponent(S.active)}`;
-  } else if (S.tab === "arena" && ui.arenaEvent) {
+  } else if (tab === "arena" && ui.arenaEvent) {
     path += `/${encodeURIComponent(ui.arenaEvent)}`;
   }
 
@@ -67,7 +81,7 @@ function applyStateFromUrl() {
   const raw = window.location.hash.replace(/^#\/?/, "");
   if (!raw) return false;
 
-  const [tab, sub] = raw.split("/").map(decodeURIComponent);
+  const parts = raw.split("/").map(decodeURIComponent);
   const validTabs = new Set([
     "overview",
     "drafts",
@@ -75,14 +89,30 @@ function applyStateFromUrl() {
     "arena",
     "settings",
   ]);
+
+  let sec = S.section === "online" ? "online" : "paper";
+  let tab = parts[0];
+  let sub = parts[1];
+
+  if (parts[0] === "paper" || parts[0] === "online") {
+    sec = parts[0];
+    tab = parts[1] || "overview";
+    sub = parts[2];
+  } else if (tab === "arena") {
+    sec = "online";
+  } else if (tab === "cards") {
+    sec = "paper";
+  }
+
   if (!validTabs.has(tab)) return false;
 
   ui.guestDismissed = true;
-  S.tab = tab;
+  S.section = sec;
+  S.tab = normalizeTabForSection(sec, tab);
 
-  if (tab === "drafts") {
+  if (S.tab === "drafts") {
     S.active = sub || null;
-  } else if (tab === "arena" && sub) {
+  } else if (S.tab === "arena" && sub) {
     const validEvents = new Set(["premier", "quick", "traditional", "direct"]);
     if (validEvents.has(sub)) {
       ui.arenaEvent = sub;
@@ -103,13 +133,28 @@ export function render() {
     return;
   }
 
-  const totalCardCount = S.sessions.reduce(
+  S.section = S.section === "online" ? "online" : "paper";
+  S.tab = normalizeTabForSection(S.section, S.tab || "overview");
+  if (S.tab !== "settings") {
+    ui.sectionTab[S.section] = S.tab;
+  }
+  ui.activeBySection[S.section] = S.active || null;
+
+  const totalCardCount = sessionsFor("paper").reduce(
     (t, s) => t + s.cards.reduce((ct, c) => ct + c.qty, 0),
     0,
   );
   $("#cardsTabBadge").textContent = totalCardCount;
 
+  document.querySelectorAll(".section-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.section === S.section);
+  });
+
   document.querySelectorAll(".tab-btn").forEach((b) => {
+    const only = b.dataset.onlySection;
+    if (only) {
+      b.style.display = only === S.section ? "" : "none";
+    }
     const on = b.dataset.tab === S.tab;
     b.classList.toggle("active", on);
     b.setAttribute("aria-selected", on ? "true" : "false");
@@ -117,17 +162,19 @@ export function render() {
 
   $("#view-drafts").style.display = S.tab === "drafts" ? "" : "none";
   $("#view-overview").style.display = S.tab === "overview" ? "" : "none";
-  $("#view-cards").style.display = S.tab === "cards" ? "" : "none";
-  $("#view-arena").style.display = S.tab === "arena" ? "" : "none";
+  $("#view-cards").style.display =
+    S.section === "paper" && S.tab === "cards" ? "" : "none";
+  $("#view-arena").style.display =
+    S.section === "online" && S.tab === "arena" ? "" : "none";
   $("#view-settings").style.display = S.tab === "settings" ? "" : "none";
 
   if (S.tab === "drafts") {
     renderDraftsView();
   } else if (S.tab === "overview") {
     renderOverview();
-  } else if (S.tab === "cards") {
+  } else if (S.section === "paper" && S.tab === "cards") {
     renderCardsView(render);
-  } else if (S.tab === "arena") {
+  } else if (S.section === "online" && S.tab === "arena") {
     renderArenaEvView();
   } else if (S.tab === "settings") {
     renderSettingsView();
@@ -214,28 +261,75 @@ document.addEventListener("click", async (e) => {
     ui.guestDismissed = true;
     S.tab = "overview";
     render();
+  } else if (a === "section") {
+    const nextSec = t.dataset.section === "online" ? "online" : "paper";
+    const prevSec = S.section === "online" ? "online" : "paper";
+    if (nextSec !== prevSec || S.tab === "settings") {
+      if (S.tab !== "settings") {
+        ui.sectionTab[prevSec] = S.tab;
+      }
+      ui.activeBySection[prevSec] = S.active || null;
+      S.section = nextSec;
+      S.tab = normalizeTabForSection(
+        nextSec,
+        S.tab === "overview" || S.tab === "drafts"
+          ? S.tab
+          : ui.sectionTab[nextSec] || "overview",
+      );
+      S.active = ui.activeBySection[nextSec] || null;
+      ui.showAddForm = false;
+      render();
+    }
   } else if (a === "tab") {
-    S.tab = t.dataset.tab;
+    S.tab = normalizeTabForSection(S.section, t.dataset.tab);
     render();
   } else if (a === "chartMode") {
     S.chartMode = t.dataset.mode;
     render();
   } else if (a === "openDraftFromOverview") {
+    const target = S.sessions.find((x) => x.id === t.dataset.id);
+    if (target) S.section = sessionPlatform(target);
     S.active = t.dataset.id;
     S.tab = "drafts";
     render();
   } else if (a === "new") {
     const id = "d" + Date.now();
-    S.sessions.unshift({
-      id,
-      name: "Draft " + (S.sessions.length + 1),
-      date: new Date().toISOString().slice(0, 10),
-      paidDkk: 0,
-      wins: 0,
-      losses: 0,
-      draws: 0,
-      cards: [],
-    });
+    const isOnline = S.section === "online";
+    const count = sessionsFor(isOnline ? "online" : "paper").length;
+    if (isOnline) {
+      const nextSess = {
+        id,
+        platform: "online",
+        eventType: "premier",
+        directUniverse: ui.arenaDirectUniverse || "uw",
+        directBooster: ui.arenaDirectBooster || "play",
+        name: "Arena Draft " + (count + 1),
+        date: new Date().toISOString().slice(0, 10),
+        entryGems: 1500,
+        gemsWon: 0,
+        packsWon: 0,
+        boxesWon: 0,
+        boxUsd: null,
+        wins: 0,
+        losses: 0,
+        draws: 0,
+        cards: [],
+      };
+      applyArenaPayout(nextSess);
+      S.sessions.unshift(nextSess);
+    } else {
+      S.sessions.unshift({
+        id,
+        platform: "paper",
+        name: "Draft " + (count + 1),
+        date: new Date().toISOString().slice(0, 10),
+        paidDkk: 0,
+        wins: 0,
+        losses: 0,
+        draws: 0,
+        cards: [],
+      });
+    }
     S.active = id;
     S.tab = "drafts";
     render();
@@ -257,7 +351,7 @@ document.addEventListener("click", async (e) => {
   } else if (a === "refresh") {
     if (s) refreshSessions([s], $("#status2"), render);
   } else if (a === "refreshAll") {
-    refreshSessions(S.sessions, $("#statusAll"), render);
+    refreshSessions(sessionsFor("paper"), $("#statusAll"), render);
   } else if (a === "cacheImgs") {
     backfillMissingImages($, render, false);
   } else if (a === "flipCard") {
@@ -282,6 +376,7 @@ document.addEventListener("click", async (e) => {
     renderModal();
   } else if (a === "jumpDraft") {
     ui.modalKey = null;
+    S.section = "paper";
     S.active = t.dataset.id;
     S.tab = "drafts";
     render();
@@ -408,6 +503,40 @@ document.addEventListener("change", (e) => {
     s.cards[+t.dataset.i].qty = Math.max(1, parseInt(t.value) || 1);
   else if (a === "foil") s.cards[+t.dataset.i].foil = t.checked;
   else if (a === "paid") s.paidDkk = Math.max(0, parseFloat(t.value) || 0);
+  else if (a === "arenaSessionEventType" && s) {
+    const prevDefault =
+      s.eventType === "direct"
+        ? s.directUniverse === "ub"
+          ? 8000
+          : 6000
+        : (ARENA_EVENT_ENTRY[s.eventType] ?? 0);
+    s.eventType = t.value;
+    const nextDefault =
+      s.eventType === "direct"
+        ? s.directUniverse === "ub"
+          ? 8000
+          : 6000
+        : (ARENA_EVENT_ENTRY[s.eventType] ?? 0);
+    if ((s.entryGems || 0) === prevDefault) {
+      s.entryGems = nextDefault;
+    }
+    applyArenaPayout(s);
+  } else if (a === "arenaSessionDirectUniverse" && s) {
+    const prevDefault = s.directUniverse === "ub" ? 8000 : 6000;
+    s.directUniverse = t.value === "ub" ? "ub" : "uw";
+    if ((s.entryGems || 0) === prevDefault) {
+      s.entryGems = s.directUniverse === "ub" ? 8000 : 6000;
+    }
+    applyArenaPayout(s);
+  } else if (a === "arenaSessionDirectBooster" && s) {
+    s.directBooster = t.value === "collector" ? "collector" : "play";
+    applyArenaPayout(s);
+  } else if (a === "entryGems" && s)
+    s.entryGems = Math.max(0, parseInt(t.value, 10) || 0);
+  else if (a === "boxUsd" && s) {
+    const raw = t.value.trim();
+    s.boxUsd = raw === "" ? null : Math.max(0, parseFloat(raw) || 0);
+  }
   else if (a === "name") s.name = t.value || "Draft";
   else if (a === "date") s.date = t.value;
   else if (a === "cardFilter") ui.filter = t.value;

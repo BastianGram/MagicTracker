@@ -11,12 +11,10 @@
 <header>
   <div class="header-left">
     <h1>Draft Value Tracker</h1>
-    <nav class="tabs" role="tablist" aria-label="Main views">
-      <button type="button" class="tab-btn active" data-act="tab" data-tab="overview" aria-selected="true">Overview</button>
-      <button type="button" class="tab-btn" data-act="tab" data-tab="drafts" aria-selected="false">Drafts</button>
-      <button type="button" class="tab-btn" data-act="tab" data-tab="cards" aria-selected="false">My Cards <span id="cardsTabBadge" class="badge">0</span></button>
-      <button type="button" class="tab-btn" data-act="tab" data-tab="arena" aria-selected="false">Arena EV</button>
-    </nav>
+    <div id="sectionSwitch" class="seg section-switch" role="group" aria-label="Magic section">
+      <button type="button" class="seg-btn section-btn active" data-act="section" data-section="paper">Paper Magic</button>
+      <button type="button" class="seg-btn section-btn" data-act="section" data-section="online">Online (Arena)</button>
+    </div>
   </div>
   <div class="header-right">
     <div id="authBar" class="auth-bar"></div>
@@ -35,13 +33,19 @@
     </button>
   </div>
 </header>
+<nav id="sectionNav" class="tabs subnav" role="tablist" aria-label="Section views">
+  <button type="button" class="tab-btn active" data-act="tab" data-tab="overview" aria-selected="true">Overview</button>
+  <button type="button" class="tab-btn" data-act="tab" data-tab="drafts" aria-selected="false">Drafts</button>
+  <button type="button" class="tab-btn" data-act="tab" data-tab="cards" data-only-section="paper" aria-selected="false">My Cards <span id="cardsTabBadge" class="badge">0</span></button>
+  <button type="button" class="tab-btn" data-act="tab" data-tab="arena" data-only-section="online" aria-selected="false" style="display:none">Arena EV</button>
+</nav>
 <small id="rate" class="rate-note"></small>
 
 <!-- DRAFTS VIEW -->
 <div id="view-drafts" style="display:none">
   <section class="card">
     <div class="section-head">
-      <h2>Drafts</h2>
+      <h2 id="draftsTitle">Paper Drafts</h2>
       <div class="row-flex">
         <button data-act="all">View all combined</button>
         <button class="primary" data-act="new">New draft</button>
@@ -69,7 +73,7 @@
 <div id="view-overview">
   <section class="card">
     <div class="section-head">
-      <h2>Money Spent vs. Card Value Over Time</h2>
+      <h2 id="overviewChartTitle">Money Spent vs. Card Value Over Time</h2>
       <div class="row-flex">
         <div class="seg" role="group" aria-label="Chart mode">
           <button class="seg-btn active" data-act="chartMode" data-mode="cumulative">Cumulative</button>

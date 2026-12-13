@@ -7,6 +7,39 @@ function storageKey(uid) {
   return uid ? `dvt-user-${uid}` : "dvt-guest";
 }
 
+export const ARENA_EVENT_ENTRY = {
+  premier: 1500,
+  quick: 750,
+  traditional: 1500,
+  direct: 6000,
+};
+
+export const sessionPlatform = (s) =>
+  s?.platform === "online" ? "online" : "paper";
+
+export function normalizeSession(s, rates = DEFAULT_RATES, curCode = "dkk") {
+  s.platform = sessionPlatform(s);
+  s.cards = Array.isArray(s.cards) ? s.cards : [];
+  if (s.platform === "paper" && s.paidDkk === undefined) {
+    s.paidDkk = (s.paid || 0) / (rates[curCode] || 1);
+    delete s.paid;
+  }
+  if (s.platform === "online") {
+    s.eventType = s.eventType || "premier";
+    s.directUniverse = s.directUniverse === "ub" ? "ub" : "uw";
+    s.directBooster = s.directBooster === "collector" ? "collector" : "play";
+    s.entryGems = Number.isFinite(s.entryGems) ? s.entryGems : 0;
+    s.gemsWon = Number.isFinite(s.gemsWon) ? s.gemsWon : 0;
+    s.packsWon = Number.isFinite(s.packsWon) ? s.packsWon : 0;
+    s.boxesWon = Number.isFinite(s.boxesWon) ? s.boxesWon : 0;
+    s.boxUsd = Number.isFinite(s.boxUsd) ? s.boxUsd : null;
+  }
+  s.wins = Number.isFinite(s.wins) ? s.wins : 0;
+  s.losses = Number.isFinite(s.losses) ? s.losses : 0;
+  s.draws = Number.isFinite(s.draws) ? s.draws : 0;
+  return s;
+}
+
 function readStateFor(uid) {
   let raw = null;
   try {
@@ -23,9 +56,11 @@ function readStateFor(uid) {
   } catch (e) {}
 
   const next = raw || { cur: "dkk", sessions: [], active: null };
+  next.section = next.section === "online" ? "online" : "paper";
   next.theme = next.theme || "dark";
   next.rates = next.rates || { ...DEFAULT_RATES };
   next.priceSource = next.priceSource || "eur";
+  next.del = next.del || {};
   next.arenaWinRates = next.arenaWinRates || {
     direct: null,
     premier: null,
@@ -33,15 +68,8 @@ function readStateFor(uid) {
     traditional: null,
   };
 
-  next.sessions.forEach((s) => {
-    if (s.paidDkk === undefined) {
-      s.paidDkk = (s.paid || 0) / (next.rates[next.cur] || 1);
-      delete s.paid;
-    }
-    s.wins = Number.isFinite(s.wins) ? s.wins : 0;
-    s.losses = Number.isFinite(s.losses) ? s.losses : 0;
-    s.draws = Number.isFinite(s.draws) ? s.draws : 0;
-  });
+  next.sessions = Array.isArray(next.sessions) ? next.sessions : [];
+  next.sessions.forEach((s) => normalizeSession(s, next.rates, next.cur));
   return next;
 }
 
@@ -67,6 +95,8 @@ export function switchUserState(uid) {
   ui.modalKey = null;
   ui.autoBackfillTried = false;
   ui.guestDismissed = false;
+  ui.sectionTab = { paper: "overview", online: "overview" };
+  ui.activeBySection = { paper: null, online: null };
   save(true);
 }
 export const ui = {
@@ -79,6 +109,8 @@ export const ui = {
   modalFace: 0,
   autoBackfillTried: false,
   guestDismissed: false,
+  sectionTab: { paper: "overview", online: "overview" },
+  activeBySection: { paper: null, online: null },
   arenaEvent: "direct",
   arenaWinRates: {
     direct: null,
@@ -145,7 +177,12 @@ export const money = (n) =>
 export const signed = (n) =>
   (n > 0 ? "+" : n < 0 ? "−" : "") + money(Math.abs(n));
 export const cls = (n) => (n > 0.004 ? "pos" : n < -0.004 ? "neg" : "");
-export const cur = () => S.sessions.find((s) => s.id === S.active);
+export const sessionsFor = (section = S.section || "paper") =>
+  S.sessions.filter((s) => sessionPlatform(s) === section);
+export const cur = () =>
+  S.sessions.find(
+    (s) => s.id === S.active && sessionPlatform(s) === (S.section || "paper"),
+  );
 
 export const unit = (c) => {
   const p = c.prices || {};
@@ -208,15 +245,34 @@ export function boxPriceToGems(boxUsd) {
 }
 
 const hsh = (s) => {
-  const j = JSON.stringify([
-    s.name,
-    s.date,
-    s.paidDkk,
-    s.wins || 0,
-    s.losses || 0,
-    s.draws || 0,
-    s.cards,
-  ]);
+  const payload =
+    sessionPlatform(s) === "online"
+      ? [
+          s.platform,
+          s.eventType,
+          s.directUniverse || "uw",
+          s.directBooster || "play",
+          s.name,
+          s.date,
+          s.entryGems || 0,
+          s.gemsWon || 0,
+          s.packsWon || 0,
+          s.boxesWon || 0,
+          s.boxUsd ?? null,
+          s.wins || 0,
+          s.losses || 0,
+          s.draws || 0,
+        ]
+      : [
+          s.name,
+          s.date,
+          s.paidDkk,
+          s.wins || 0,
+          s.losses || 0,
+          s.draws || 0,
+          s.cards,
+        ];
+  const j = JSON.stringify(payload);
   let h = 0;
   for (let i = 0; i < j.length; i++) h = (h * 31 + j.charCodeAt(i)) | 0;
   return h;
@@ -271,4 +327,27 @@ export function setGemsPerDollarFromBundle(bundlePriceInCur) {
   }
 
   ui.arenaGemsPerDollar = Math.round((20000 / usdPrice) * 100) / 100;
+}
+
+export function signedGems(n) {
+  const rounded = Math.round(n);
+  return `${rounded > 0 ? "+" : rounded < 0 ? "−" : ""}${Math.abs(rounded).toLocaleString()} gems`;
+}
+
+export function gemsToUserPriceStr(gems, signedMode = false) {
+  const bundlePrice = getGemBundlePriceInCur();
+  const userCost = (gems / 20000) * bundlePrice;
+  return signedMode ? signed(userCost) : money(userCost);
+}
+
+export function arenaSessionValueGems(s) {
+  const packVal = Number(ui.arenaPackVal) || 0;
+  const boxes = s.boxesWon || 0;
+  const boxGems =
+    boxes > 0 ? boxPriceToGems(s.boxUsd ?? ui.arenaDirectBoxUsd) : 0;
+  return (s.gemsWon || 0) + (s.packsWon || 0) * packVal + boxes * boxGems;
+}
+
+export function arenaSessionNetGems(s) {
+  return arenaSessionValueGems(s) - (s.entryGems || 0);
 }
