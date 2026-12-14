@@ -55,23 +55,6 @@ export function normalizeSession(s, rates = DEFAULT_RATES, curCode = "dkk") {
   return s;
 }
 
-export function getActualArenaWinRate(evKey) {
-  const matching = sessionsFor("online").filter(
-    (s) => (s.eventType || "premier") === evKey,
-  );
-  let wins = 0;
-  let total = 0;
-  for (const s of matching) {
-    const w = s.wins || 0;
-    const l = s.losses || 0;
-    const d = s.draws || 0;
-    wins += w;
-    total += w + l + d;
-  }
-  if (total === 0) return null;
-  return Math.round((wins / total) * 1000) / 10; // 1 decimal place, e.g. 58.3
-}
-
 function readStateFor(uid) {
   let raw = null;
   try {
@@ -118,6 +101,26 @@ currentOwner = initialUid || "guest";
 
 export const S = readStateFor(initialUid);
 
+export const sessionsFor = (section = S.section || "paper") =>
+  S.sessions.filter((s) => sessionPlatform(s) === section);
+
+export function getActualArenaWinRate(evKey) {
+  const matching = sessionsFor("online").filter(
+    (s) => (s.eventType || "premier") === evKey,
+  );
+  let wins = 0;
+  let total = 0;
+  for (const s of matching) {
+    const w = s.wins || 0;
+    const l = s.losses || 0;
+    const d = s.draws || 0;
+    wins += w;
+    total += w + l + d;
+  }
+  if (total === 0) return null;
+  return Math.round((wins / total) * 1000) / 10;
+}
+
 export function switchUserState(uid) {
   currentOwner = uid || "guest";
   const loaded = readStateFor(uid);
@@ -135,6 +138,7 @@ export function switchUserState(uid) {
   ui.arenaOverviewFilter = "all";
   save(true);
 }
+
 export const ui = {
   search: "",
   filter: "all",
@@ -181,6 +185,19 @@ export const ui = {
   arenaGemsPerDollar: 200, // 20,000 gems = $100 bundle -> 200 gems/$
 };
 
+export function applySavedWinRateForEvent(evKey) {
+  if (S?.useMyWinrate) {
+    const actual = getActualArenaWinRate(evKey);
+    if (actual !== null) {
+      ui.arenaWinRate = actual;
+      return;
+    }
+  }
+  const saved = S?.arenaWinRates?.[evKey];
+  ui.arenaWinRate =
+    typeof saved === "number" && Number.isFinite(saved) ? saved : 50;
+}
+
 applySavedWinRateForEvent(ui.arenaEvent);
 
 export const esc = (s) =>
@@ -195,19 +212,6 @@ export const esc = (s) =>
       })[c],
   );
 
-export function applySavedWinRateForEvent(evKey) {
-  if (S?.useMyWinrate) {
-    const actual = getActualArenaWinRate(evKey);
-    if (actual !== null) {
-      ui.arenaWinRate = actual;
-      return;
-    }
-  }
-  const saved = S?.arenaWinRates?.[evKey];
-  ui.arenaWinRate =
-    typeof saved === "number" && Number.isFinite(saved) ? saved : 50;
-}
-
 export function applyTheme() {
   document.documentElement.dataset.theme = S.theme || "dark";
 }
@@ -221,8 +225,6 @@ export const money = (n) =>
 export const signed = (n) =>
   (n > 0 ? "+" : n < 0 ? "−" : "") + money(Math.abs(n));
 export const cls = (n) => (n > 0.004 ? "pos" : n < -0.004 ? "neg" : "");
-export const sessionsFor = (section = S.section || "paper") =>
-  S.sessions.filter((s) => sessionPlatform(s) === section);
 export const cur = () =>
   S.sessions.find(
     (s) => s.id === S.active && sessionPlatform(s) === (S.section || "paper"),
