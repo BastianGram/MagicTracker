@@ -1,10 +1,169 @@
-import { $, S, cur, normalizeSession } from "./state.js";
+import {
+  $,
+  S,
+  cur,
+  normalizeSession,
+  save,
+  ARENA_EVENT_ENTRY,
+  ARENA_FORMAT_LABELS,
+} from "./state.js";
 import { FIREBASE_CONFIG, getAuth, getValidAuth } from "./auth.js";
 
 let renderCallback = () => {};
 export const onSyncRender = (fn) => {
   renderCallback = fn;
 };
+
+function parseCsvLine(line) {
+  const out = [];
+  let cur = "";
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        cur += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === "," && !inQuotes) {
+      out.push(cur.trim());
+      cur = "";
+    } else {
+      cur += ch;
+    }
+  }
+  out.push(cur.trim());
+  return out;
+}
+
+const EVENT_TYPE_MAP = {
+  PremierDraft: "premier",
+  QuickDraft: "quick",
+  TradDraft: "traditional",
+  ArenaDirect_Sealed: "direct",
+};
+
+// Known Universes Beyond set codes (expand as needed)
+const UB_SETS = new Set(["LTR", "ACR", "FIN", "SPM", "TLA", "MH3"]);
+
+export async function import17LandsCsv(file, applyArenaPayoutFn, renderFn) {
+  if (!file) return;
+  const text = await file.text();
+  const lines = text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  if (lines.length < 2) {
+    alert("The CSV file appears to be empty.");
+    return;
+  }
+
+  const headers = parseCsvLine(lines[0]);
+  const col = (name) =>
+    headers.findIndex((h) => h.toLowerCase() === name.toLowerCase());
+
+  const iDate = col("Date (UTC)");
+  const iExp = col("Expansion");
+  const iType = col("Event Type");
+  const iWins = col("Wins");
+  const iLosses = col("Losses");
+
+  if (iDate === -1 || iType === -1 || iWins === -1 || iLosses === -1) {
+    alert(
+      "Could not find expected 17Lands columns (Date (UTC), Event Type, Wins, Losses).",
+    );
+    return;
+  }
+
+  const existingKeys = new Set(S.sessions.map((s) => s.extId).filter(Boolean));
+
+  let imported = 0;
+  let skippedDupes = 0;
+  let skippedUnsupported = 0;
+  const newSessions = [];
+
+  for (let r = 1; r < lines.length; r++) {
+    const cells = parseCsvLine(lines[r]);
+    const rawDate = cells[iDate] || "";
+    const exp = (iExp !== -1 ? cells[iExp] : "") || "";
+    const rawType = cells[iType] || "";
+    const wins = Math.max(0, parseInt(cells[iWins], 10) || 0);
+    const losses = Math.max(0, parseInt(cells[iLosses], 10) || 0);
+
+    const eventType =
+      EVENT_TYPE_MAP[rawType] ||
+      (rawType.startsWith("ArenaDirect") ? "direct" : null);
+
+    if (!eventType) {
+      skippedUnsupported++;
+      continue;
+    }
+
+    const extId = `17l_${rawDate}_${exp}_${rawType}_${wins}_${losses}`;
+    if (existingKeys.has(extId)) {
+      skippedDupes++;
+      continue;
+    }
+    existingKeys.add(extId);
+
+    const dateOnly =
+      rawDate.slice(0, 10) || new Date().toISOString().slice(0, 10);
+    const isUb = UB_SETS.has(exp.toUpperCase());
+    const entryGems =
+      eventType === "direct"
+        ? isUb
+          ? 8000
+          : 6000
+        : (ARENA_EVENT_ENTRY[eventType] ?? 1500);
+
+    const sess = {
+      id: "d" + Date.now() + "_" + r,
+      extId,
+      platform: "online",
+      eventType,
+      directUniverse: isUb ? "ub" : "uw",
+      directBooster: "play",
+      name: exp
+        ? `${ARENA_FORMAT_LABELS[eventType]} (${exp})`
+        : ARENA_FORMAT_LABELS[eventType],
+      date: dateOnly,
+      entryGems,
+      gemsWon: 0,
+      packsWon: 0,
+      boxesWon: 0,
+      boxUsd: null,
+      wins,
+      losses,
+      draws: 0,
+      cards: [],
+    };
+
+    if (applyArenaPayoutFn) applyArenaPayoutFn(sess);
+    newSessions.push(sess);
+    imported++;
+  }
+
+  if (newSessions.length) {
+    // Keep newest first
+    newSessions.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+    S.sessions = [...newSessions, ...S.sessions];
+    S.section = "online";
+    save();
+    if (renderFn) renderFn();
+  }
+
+  alert(
+    `17Lands import complete:\n` +
+      `• Imported: ${imported} event${imported === 1 ? "" : "s"}\n` +
+      (skippedDupes ? `• Skipped duplicates: ${skippedDupes}\n` : "") +
+      (skippedUnsupported
+        ? `• Skipped unsupported formats (e.g. PickTwo/Contender): ${skippedUnsupported}`
+        : ""),
+  );
+}
 
 export const setSync = (m, state = "") => {
   const e = $("#sync");

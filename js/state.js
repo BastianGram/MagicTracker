@@ -15,7 +15,7 @@ export const ARENA_FORMAT_LABELS = {
 };
 
 export function arenaSessionLabel(s) {
-  const base = ARENA_FORMAT_LABELS[s?.eventType] || "Premier Draft";
+  const base = s?.name || ARENA_FORMAT_LABELS[s?.eventType] || "Premier Draft";
   if (s?.eventType !== "direct") return base;
   const univ = s.directUniverse === "ub" ? "UB" : "UW";
   const box = s.directBooster === "collector" ? "Collector" : "Play";
@@ -55,6 +55,23 @@ export function normalizeSession(s, rates = DEFAULT_RATES, curCode = "dkk") {
   return s;
 }
 
+export function getActualArenaWinRate(evKey) {
+  const matching = sessionsFor("online").filter(
+    (s) => (s.eventType || "premier") === evKey,
+  );
+  let wins = 0;
+  let total = 0;
+  for (const s of matching) {
+    const w = s.wins || 0;
+    const l = s.losses || 0;
+    const d = s.draws || 0;
+    wins += w;
+    total += w + l + d;
+  }
+  if (total === 0) return null;
+  return Math.round((wins / total) * 1000) / 10; // 1 decimal place, e.g. 58.3
+}
+
 function readStateFor(uid) {
   let raw = null;
   try {
@@ -74,6 +91,7 @@ function readStateFor(uid) {
   next.preferredSection =
     next.preferredSection === "online" ? "online" : "paper";
   next.section = next.preferredSection;
+  next.useMyWinrate = !!next.useMyWinrate;
   next.theme = next.theme || "dark";
   next.rates = next.rates || { ...DEFAULT_RATES };
   next.priceSource = next.priceSource || "eur";
@@ -178,7 +196,14 @@ export const esc = (s) =>
   );
 
 export function applySavedWinRateForEvent(evKey) {
-  const saved = S.arenaWinRates?.[evKey];
+  if (S?.useMyWinrate) {
+    const actual = getActualArenaWinRate(evKey);
+    if (actual !== null) {
+      ui.arenaWinRate = actual;
+      return;
+    }
+  }
+  const saved = S?.arenaWinRates?.[evKey];
   ui.arenaWinRate =
     typeof saved === "number" && Number.isFinite(saved) ? saved : 50;
 }

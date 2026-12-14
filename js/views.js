@@ -22,6 +22,7 @@ import {
   arenaSessionNetGems,
   ARENA_FORMAT_LABELS,
   arenaSessionLabel,
+  getActualArenaWinRate,
 } from "./state.js";
 import { backfillMissingImages } from "./scryfall.js";
 
@@ -211,6 +212,14 @@ export function renderSettingsView() {
 
   const curCode = (S.cur || "dkk").toUpperCase();
   const bundlePrice = getGemBundlePriceInCur();
+  const useMyWr = !!S.useMyWinrate;
+  const wrValFor = (evKey) => {
+    if (useMyWr) {
+      const actual = getActualArenaWinRate(evKey);
+      return actual !== null ? actual : (S.arenaWinRates?.[evKey] ?? "");
+    }
+    return S.arenaWinRates?.[evKey] ?? "";
+  };
 
   host.innerHTML = `
     <section class="card">
@@ -274,27 +283,39 @@ export function renderSettingsView() {
       </small>
 
       <h3 style="font-size:14px;margin:18px 0 6px;color:var(--tx)">Expected Arena Win Rates (%)</h3>
-      <div class="row-flex" style="margin:8px 0 12px;flex-wrap:wrap;gap:14px;align-items:end">
+      <label style="display:inline-flex;flex-direction:row;align-items:center;gap:8px;margin:6px 0 10px;cursor:pointer;color:var(--tx)">
+        <input type="checkbox" ${useMyWr ? "checked" : ""} data-act="toggleUseMyWinrate" style="width:auto;margin:0">
+        <span>Use my winrate</span>
+      </label>
+      <div class="row-flex" style="margin:4px 0 12px;flex-wrap:wrap;gap:14px;align-items:end">
         <label style="max-width:155px">
           Arena Direct
-          <input type="number" min="0" max="100" step="0.5" placeholder="50" value="${S.arenaWinRates?.direct ?? ""}" data-act="arenaDefaultWr" data-ev="direct">
+          <input type="number" min="0" max="100" step="0.5" placeholder="50" value="${wrValFor("direct")}" ${useMyWr ? "disabled" : ""} data-act="arenaDefaultWr" data-ev="direct">
         </label>
         <label style="max-width:155px">
           Premier Draft
-          <input type="number" min="0" max="100" step="0.5" placeholder="50" value="${S.arenaWinRates?.premier ?? ""}" data-act="arenaDefaultWr" data-ev="premier">
+          <input type="number" min="0" max="100" step="0.5" placeholder="50" value="${wrValFor("premier")}" ${useMyWr ? "disabled" : ""} data-act="arenaDefaultWr" data-ev="premier">
         </label>
         <label style="max-width:155px">
           Quick Draft
-          <input type="number" min="0" max="100" step="0.5" placeholder="50" value="${S.arenaWinRates?.quick ?? ""}" data-act="arenaDefaultWr" data-ev="quick">
+          <input type="number" min="0" max="100" step="0.5" placeholder="50" value="${wrValFor("quick")}" ${useMyWr ? "disabled" : ""} data-act="arenaDefaultWr" data-ev="quick">
         </label>
         <label style="max-width:155px">
           Traditional Draft
-          <input type="number" min="0" max="100" step="0.5" placeholder="50" value="${S.arenaWinRates?.traditional ?? ""}" data-act="arenaDefaultWr" data-ev="traditional">
+          <input type="number" min="0" max="100" step="0.5" placeholder="50" value="${wrValFor("traditional")}" ${useMyWr ? "disabled" : ""} data-act="arenaDefaultWr" data-ev="traditional">
         </label>
       </div>
       <small class="help-text">
-        Sets the starting win-rate slider position for each event (defaults to 50% if blank). Automatically updated when synced with the MTGA tracker plugin.
+        ${
+          useMyWr
+            ? "Automatically sets each event's starting win rate in the Arena EV calculator from your logged match history (falls back to 50% if an event has no logged matches)."
+            : "Sets the starting win-rate position for each event in the Arena EV calculator (defaults to 50% if blank)."
+        }
       </small>
+      <div class="row-flex" style="margin-top:14px;flex-wrap:wrap;gap:10px">
+        <button type="button" onclick="this.nextElementSibling.click()">Import 17Lands CSV</button>
+        <input type="file" accept=".csv,text/csv" data-act="import17lands" style="display:none">
+      </div>
     </section>
 
     <section class="card">

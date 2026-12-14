@@ -28,6 +28,7 @@ import {
   exportBackup,
   importBackup,
   onSyncRender,
+  import17LandsCsv,
 } from "./sync.js";
 import {
   signIn,
@@ -513,7 +514,17 @@ document.addEventListener("change", (e) => {
     return;
   }
   if (a === "cur") S.cur = t.value;
-  else if (a === "preferredSection") {
+  else if (a === "import17lands") {
+    import17LandsCsv(t.files[0], applyArenaPayout, render);
+    t.value = "";
+    return;
+  } else if (a === "toggleUseMyWinrate") {
+    S.useMyWinrate = t.checked;
+    applySavedWinRateForEvent(ui.arenaEvent);
+    save();
+    render();
+    return;
+  } else if (a === "preferredSection") {
     S.preferredSection = t.value === "online" ? "online" : "paper";
     S.section = S.preferredSection;
     save();
@@ -619,11 +630,6 @@ document.addEventListener("change", (e) => {
     ui.arenaDirectBoxSource = "";
     renderArenaEvView(true);
     return;
-  } else if (a === "preferredSection") {
-    S.preferredSection = t.value === "online" ? "online" : "paper";
-    S.section = S.preferredSection;
-    save();
-    render();
   } else if (a === "arenaGemBundlePrice") {
     const val = parseFloat(t.value);
     if (val > 0) setGemsPerDollarFromBundle(val);
