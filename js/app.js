@@ -4,6 +4,7 @@ import {
   ui,
   cur,
   save,
+  touchSettings,
   onSavePush,
   switchUserState,
   setGemsPerDollarFromBundle,
@@ -410,6 +411,7 @@ document.addEventListener("click", async (e) => {
     await triggerFetchArenaBoxPrice();
   } else if (a === "toggleTheme") {
     S.theme = (S.theme || "dark") === "dark" ? "light" : "dark";
+    touchSettings();
     applyTheme();
     render();
   }
@@ -513,13 +515,16 @@ document.addEventListener("change", (e) => {
     t.value = "";
     return;
   }
-  if (a === "cur") S.cur = t.value;
-  else if (a === "import17lands") {
+  if (a === "cur") {
+    S.cur = t.value;
+    touchSettings();
+  } else if (a === "import17lands") {
     import17LandsCsv(t.files[0], applyArenaPayout, render);
     t.value = "";
     return;
   } else if (a === "toggleUseMyWinrate") {
     S.useMyWinrate = t.checked;
+    touchSettings();
     applySavedWinRateForEvent(ui.arenaEvent);
     save();
     render();
@@ -527,6 +532,7 @@ document.addEventListener("change", (e) => {
   } else if (a === "preferredSection") {
     S.preferredSection = t.value === "online" ? "online" : "paper";
     S.section = S.preferredSection;
+    touchSettings();
     save();
     render();
   } else if (a === "qty")
@@ -587,9 +593,11 @@ document.addEventListener("change", (e) => {
       S.arenaWinRates[evKey] = num;
       t.value = num;
     }
+    touchSettings();
     if (ui.arenaEvent === evKey) applySavedWinRateForEvent(evKey);
   } else if (a === "priceSource") {
     S.priceSource = t.value === "usd" ? "usd" : "eur";
+    touchSettings();
     render();
     return;
   } else if (a === "arenaDraftCardsVal") {

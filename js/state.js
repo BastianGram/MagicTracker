@@ -86,10 +86,61 @@ function readStateFor(uid) {
     traditional: null,
   };
 
+  next.arenaEntryCurrency = next.arenaEntryCurrency === "usd" ? "usd" : "gems";
+  next.arenaPackVal = Number.isFinite(next.arenaPackVal)
+    ? next.arenaPackVal
+    : 20;
+  next.arenaDraftCardsVal = Number.isFinite(next.arenaDraftCardsVal)
+    ? next.arenaDraftCardsVal
+    : null;
+  next.arenaDirectPoolVal = Number.isFinite(next.arenaDirectPoolVal)
+    ? next.arenaDirectPoolVal
+    : null;
+  next.arenaIncludePlayIn = next.arenaIncludePlayIn !== false;
+  next.arenaDirectUniverse = next.arenaDirectUniverse === "ub" ? "ub" : "uw";
+  next.arenaDirectBooster =
+    next.arenaDirectBooster === "collector" ? "collector" : "play";
+  next.arenaDirectSet = next.arenaDirectSet || "";
+  next.arenaDirectBoxUsd = Number.isFinite(next.arenaDirectBoxUsd)
+    ? next.arenaDirectBoxUsd
+    : 130;
+  next.arenaDirectBoxSource = next.arenaDirectBoxSource || "";
+  next.arenaGemsPerDollar = Number.isFinite(next.arenaGemsPerDollar)
+    ? next.arenaGemsPerDollar
+    : 200;
+  next.cardFilter = next.cardFilter || "all";
+  next.cardSort = next.cardSort || "price-desc";
+  next.cardGroup = next.cardGroup !== false;
+  next.updatedAt = Number.isFinite(next.updatedAt) ? next.updatedAt : 0;
+
   next.sessions = Array.isArray(next.sessions) ? next.sessions : [];
   next.sessions.forEach((s) => normalizeSession(s, next.rates, next.cur));
   return next;
 }
+
+// Settings persisted per-user to localStorage and synced across devices.
+export const SETTINGS_KEYS = [
+  "theme",
+  "cur",
+  "priceSource",
+  "useMyWinrate",
+  "preferredSection",
+  "arenaWinRates",
+  "arenaEntryCurrency",
+  "arenaPackVal",
+  "arenaDraftCardsVal",
+  "arenaDirectPoolVal",
+  "arenaIncludePlayIn",
+  "arenaDirectUniverse",
+  "arenaDirectBooster",
+  "arenaDirectSet",
+  "arenaDirectBoxUsd",
+  "arenaDirectBoxSource",
+  "arenaGemsPerDollar",
+  "cardFilter",
+  "cardSort",
+  "cardGroup",
+];
 
 // Determine initial owner from saved auth session
 let initialUid = null;
@@ -139,11 +190,17 @@ export function switchUserState(uid) {
   save(true);
 }
 
+// Settings-backed fields live on S (persisted + synced per-user); these
+// getters/setters let the rest of the app keep reading/writing them as
+// ui.xxx without change, while saving them wherever S is saved.
+function setS(key, v) {
+  S[key] = v;
+  touchSettings();
+  save();
+}
+
 export const ui = {
   search: "",
-  filter: "all",
-  sort: "price-desc",
-  group: true,
   flipped: new Set(),
   modalKey: null,
   modalFace: 0,
@@ -159,30 +216,103 @@ export const ui = {
     quick: null,
     traditional: null,
   },
-  arenaEntryCurrency: "gems",
-  arenaPackVal: 20,
-  _arenaDraftCardsVal: null,
-  _arenaDirectPoolVal: null,
+  arenaWinRate: 50,
+
+  get filter() {
+    return S.cardFilter;
+  },
+  set filter(v) {
+    setS("cardFilter", v);
+  },
+  get sort() {
+    return S.cardSort;
+  },
+  set sort(v) {
+    setS("cardSort", v);
+  },
+  get group() {
+    return S.cardGroup;
+  },
+  set group(v) {
+    setS("cardGroup", !!v);
+  },
+
+  get arenaEntryCurrency() {
+    return S.arenaEntryCurrency;
+  },
+  set arenaEntryCurrency(v) {
+    setS("arenaEntryCurrency", v);
+  },
+
+  get arenaPackVal() {
+    return S.arenaPackVal;
+  },
+  set arenaPackVal(v) {
+    setS("arenaPackVal", v);
+  },
+
   get arenaDraftCardsVal() {
-    return this._arenaDraftCardsVal ?? this.arenaPackVal * 3;
+    return S.arenaDraftCardsVal ?? this.arenaPackVal * 3;
   },
   set arenaDraftCardsVal(v) {
-    this._arenaDraftCardsVal = v;
+    setS("arenaDraftCardsVal", v);
   },
 
   get arenaDirectPoolVal() {
-    return this._arenaDirectPoolVal ?? this.arenaPackVal * 6;
+    return S.arenaDirectPoolVal ?? this.arenaPackVal * 6;
   },
   set arenaDirectPoolVal(v) {
-    this._arenaDirectPoolVal = v;
+    setS("arenaDirectPoolVal", v);
   },
-  arenaIncludePlayIn: true,
-  arenaDirectUniverse: "uw", // 'uw' (6,000 gems) or 'ub' (8,000 gems)
-  arenaDirectBooster: "play", // 'play' or 'collector'
-  arenaDirectSet: "", // e.g. "Lorwyn Eclipsed", "Final Fantasy"
-  arenaDirectBoxUsd: 130, // Physical booster box value in USD ($)
-  arenaDirectBoxSource: "", // Populated when fetched from TCGplayer/TCGCSV
-  arenaGemsPerDollar: 200, // 20,000 gems = $100 bundle -> 200 gems/$
+
+  get arenaIncludePlayIn() {
+    return S.arenaIncludePlayIn;
+  },
+  set arenaIncludePlayIn(v) {
+    setS("arenaIncludePlayIn", !!v);
+  },
+
+  get arenaDirectUniverse() {
+    return S.arenaDirectUniverse;
+  }, // 'uw' (6,000 gems) or 'ub' (8,000 gems)
+  set arenaDirectUniverse(v) {
+    setS("arenaDirectUniverse", v);
+  },
+
+  get arenaDirectBooster() {
+    return S.arenaDirectBooster;
+  }, // 'play' or 'collector'
+  set arenaDirectBooster(v) {
+    setS("arenaDirectBooster", v);
+  },
+
+  get arenaDirectSet() {
+    return S.arenaDirectSet;
+  }, // e.g. "Lorwyn Eclipsed", "Final Fantasy"
+  set arenaDirectSet(v) {
+    setS("arenaDirectSet", v);
+  },
+
+  get arenaDirectBoxUsd() {
+    return S.arenaDirectBoxUsd;
+  }, // Physical booster box value in USD ($)
+  set arenaDirectBoxUsd(v) {
+    setS("arenaDirectBoxUsd", v);
+  },
+
+  get arenaDirectBoxSource() {
+    return S.arenaDirectBoxSource;
+  }, // Populated when fetched from TCGplayer/TCGCSV
+  set arenaDirectBoxSource(v) {
+    setS("arenaDirectBoxSource", v);
+  },
+
+  get arenaGemsPerDollar() {
+    return S.arenaGemsPerDollar;
+  }, // 20,000 gems = $100 bundle -> 200 gems/$
+  set arenaGemsPerDollar(v) {
+    setS("arenaGemsPerDollar", v);
+  },
 };
 
 export function applySavedWinRateForEvent(evKey) {
@@ -337,6 +467,15 @@ let pushCallback = () => {};
 export const onSavePush = (fn) => {
   pushCallback = fn;
 };
+
+// Marks S's settings as changed "now", for last-write-wins merging across
+// devices (see sync.js). Only call this when an actual setting changes —
+// not on every save(), which also fires for session edits and on initial
+// load, where bumping it would make freshly-loaded local settings look
+// newer than genuinely newer settings saved from another device.
+export function touchSettings() {
+  S.updatedAt = Date.now();
+}
 
 export const save = (skipPush = false) => {
   stamp();

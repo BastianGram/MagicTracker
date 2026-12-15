@@ -1859,6 +1859,7 @@ export function renderArenaEvView(resultsOnly = false) {
         <span>Entry Cost<b>${Math.round(entryGems).toLocaleString()} gems${ev.isDirect ? ` (${gemsToUserPriceStr(entryGems)})` : ""}</b></span>
         <span>Expected Total Return<b>${Math.round(expTotalGems).toLocaleString()} gems${ev.isDirect ? ` (${gemsToUserPriceStr(expTotalGems)})` : ""}</b></span>
         <span>Avg Gems Won<b class="${cls(expNetGemsOnly)}">${Math.round(expGems).toLocaleString()} (${signedGems(expNetGemsOnly)})</b></span>
+        <span>Break-Even Win Rate<b>${breakEvenTotal !== null ? breakEvenTotal.toFixed(1) + "%" : ">80%"}</b></span>
       </div>
       ${
         ev.type === "bo3_3"
@@ -1880,7 +1881,6 @@ export function renderArenaEvView(resultsOnly = false) {
       <section class="card">
         <h2>Run Benchmarks &amp; Non-Gem Rewards</h2>
         <div class="stats" style="margin-top:12px">
-          <span>Break-Even Win Rate<b>${breakEvenTotal !== null ? breakEvenTotal.toFixed(1) + "%" : ">80%"}</b></span>
           <span>Go Infinite (Gems Only)<b>${breakEvenInfinite !== null ? breakEvenInfinite.toFixed(1) + "%" : ">80%"}</b></span>
           <span>Avg Reward Packs<b>${expPacks.toFixed(2)}</b></span>
           ${
@@ -1891,10 +1891,10 @@ export function renderArenaEvView(resultsOnly = false) {
         </div>
         <div style="margin-top:14px;display:flex;flex-direction:column;gap:4px">
           <small class="help-text">
-            <b>Break-Even</b> includes gem prizes, reward packs (${ui.arenaPackVal}g each), opened pool cards${ev.type === "bo3_3" ? ", and Play-In Points" : ""}${ev.isDirect ? `, and booster boxes (${Math.round(boxPriceToGems(ui.arenaDirectBoxUsd)).toLocaleString()}g each)` : ""}
+            <b>Break-Even</b> is the win rate where gem prizes, reward packs (${ui.arenaPackVal}g each), opened pool cards${ev.type === "bo3_3" ? ", Play-In Points" : ""}${ev.isDirect ? `, and booster boxes (${Math.round(boxPriceToGems(ui.arenaDirectBoxUsd)).toLocaleString()}g each)` : ""} together cover the <b>${entryGems.toLocaleString()}g entry cost</b>.
           </small>
           <small class="help-text">
-            <b>Go Infinite</b> counts raw gem prizes only.
+            <b>Go Infinite</b> is the win rate where raw gem prizes alone cover the ${entryGems.toLocaleString()}g entry cost (packs, pool cards, and boxes not counted).
           </small>
         </div>
       </section>

@@ -4,6 +4,10 @@ import {
   cur,
   normalizeSession,
   save,
+  applyTheme,
+  applySavedWinRateForEvent,
+  ui,
+  SETTINGS_KEYS,
   ARENA_EVENT_ENTRY,
   ARENA_FORMAT_LABELS,
 } from "./state.js";
@@ -194,7 +198,24 @@ export const fillCfg = () => {
 const furl = (uid) =>
   `https://firestore.googleapis.com/v1/projects/${FIREBASE_CONFIG.projectId}/databases/(default)/documents/users/${uid}?key=${FIREBASE_CONFIG.apiKey}`;
 
+function pickSettings() {
+  const out = {};
+  for (const k of SETTINGS_KEYS) out[k] = S[k];
+  return out;
+}
+
 export function merge(rem) {
+  if (
+    rem.settings &&
+    Number.isFinite(rem.updatedAt) &&
+    rem.updatedAt > (S.updatedAt || 0)
+  ) {
+    Object.assign(S, rem.settings);
+    S.updatedAt = rem.updatedAt;
+    applyTheme();
+    applySavedWinRateForEvent(ui.arenaEvent);
+  }
+
   const del = { ...S.del };
   for (const k in rem.del || {}) {
     del[k] = Math.max(del[k] || 0, rem.del[k]);
@@ -222,7 +243,12 @@ async function put(auth) {
     body: JSON.stringify({
       fields: {
         data: {
-          stringValue: JSON.stringify({ sessions: S.sessions, del: S.del }),
+          stringValue: JSON.stringify({
+            sessions: S.sessions,
+            del: S.del,
+            settings: pickSettings(),
+            updatedAt: S.updatedAt || 0,
+          }),
         },
       },
     }),
