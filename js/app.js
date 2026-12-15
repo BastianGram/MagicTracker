@@ -36,6 +36,7 @@ import {
   signUp,
   signInWithGoogle,
   signOut,
+  setPassword,
   onAuthChange,
   renderAuthBar,
   openAuthModal,
@@ -446,6 +447,29 @@ document.addEventListener("click", async (e) => {
     touchSettings();
     applyTheme();
     render();
+  } else if (a === "setPassword") {
+    const pw1 = prompt(
+      "Choose a password (at least 6 characters). You'll sign in with your email and this password anywhere email/password sign-in is used, including the Arena Watcher tool.",
+    );
+    if (pw1 === null) return;
+    if (pw1.length < 6) {
+      alert("Password must be at least 6 characters.");
+      return;
+    }
+    const pw2 = prompt("Confirm the password.");
+    if (pw2 === null) return;
+    if (pw1 !== pw2) {
+      alert("Passwords didn't match. Try again.");
+      return;
+    }
+    try {
+      await setPassword(pw1);
+      alert(
+        "Password set. You can now sign in with your email and this password.",
+      );
+    } catch (err) {
+      alert(err.message);
+    }
   }
 });
 

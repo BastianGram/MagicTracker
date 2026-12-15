@@ -208,8 +208,10 @@ def save_config(cfg):
 
 def sign_in_interactive():
     print("Sign in with your MagicTracker account (email/password sign-in).")
-    print("Google sign-in accounts aren't supported here -- use Settings on")
-    print("the website to set a password for your account first if needed.")
+    print("Google sign-in isn't supported here directly -- if you normally")
+    print("sign in with Google, use Account > 'Set / Change Password' in")
+    print("Settings on the website first, then sign in here with that email")
+    print("and password.")
     email = input("Email: ").strip()
     password = getpass.getpass("Password: ")
     r = requests.post(

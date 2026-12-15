@@ -25,8 +25,9 @@ be added later if useful.
 2. Download `MagicTrackerArenaWatcher.exe` and run it. A console window opens.
 3. First run asks for your MagicTracker email/password (the same sign-in you
    use on the website) and signs you in. **Only email/password sign-in is
-   supported** — if you normally use "Sign in with Google," set a password
-   for your account on the website first.
+   supported** — if you normally use "Sign in with Google," go to
+   **Settings → Account → Set / Change Password** on the website first (one
+   time), then use that email/password here.
 4. After that, just leave it running in the background while you play. It
    checks the log every few seconds and syncs automatically — no need to
    sign in again on future runs.

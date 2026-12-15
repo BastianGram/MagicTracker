@@ -50,6 +50,8 @@ const AUTH_ERRORS = {
     "Popup was blocked by your browser. Please allow popups for this site.",
   "auth/unauthorized-domain":
     "This domain is not authorized in Firebase Authentication settings.",
+  CREDENTIAL_TOO_OLD_LOGIN_REQUIRED:
+    "For security, please sign out and sign in again before setting a password.",
 };
 
 function friendlyError(code) {
@@ -150,6 +152,31 @@ export async function getValidAuth() {
   } catch (e) {
     return auth;
   }
+}
+
+export async function setPassword(newPassword) {
+  const valid = await getValidAuth();
+  if (!valid) throw new Error("Sign in first to set a password.");
+  const r = await fetch(
+    `https://identitytoolkit.googleapis.com/v1/accounts:update?key=${FIREBASE_CONFIG.apiKey}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        idToken: valid.idToken,
+        password: newPassword,
+        returnSecureToken: true,
+      }),
+    },
+  );
+  const d = await r.json();
+  if (!r.ok) throw new Error(friendlyError(d.error?.message));
+  saveAuth({
+    ...auth,
+    idToken: d.idToken,
+    refreshToken: d.refreshToken,
+    expiresAt: Date.now() + (parseInt(d.expiresIn, 10) - 60) * 1000,
+  });
 }
 
 export function renderAuthBar() {

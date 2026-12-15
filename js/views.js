@@ -25,6 +25,7 @@ import {
   getActualArenaWinRate,
 } from "./state.js";
 import { backfillMissingImages } from "./scryfall.js";
+import { getAuth } from "./auth.js";
 
 function formatRecord(s, includePct = false) {
   const w = s.wins || 0;
@@ -213,6 +214,7 @@ export function renderSettingsView() {
   const curCode = (S.cur || "dkk").toUpperCase();
   const bundlePrice = getGemBundlePriceInCur();
   const useMyWr = !!S.useMyWinrate;
+  const auth = getAuth();
   const wrValFor = (evKey) => {
     if (useMyWr) {
       const actual = getActualArenaWinRate(evKey);
@@ -316,6 +318,23 @@ export function renderSettingsView() {
         <button type="button" onclick="this.nextElementSibling.click()">Import 17Lands CSV</button>
         <input type="file" accept=".csv,text/csv" data-act="import17lands" style="display:none">
       </div>
+    </section>
+
+    <section class="card">
+      <h2>Account</h2>
+      ${
+        auth?.uid
+          ? `
+            <p class="help-text" style="margin:0 0 12px">Signed in as <b>${esc(auth.email)}</b>.</p>
+            <div class="row-flex" style="flex-wrap:wrap;gap:10px">
+              <button type="button" data-act="setPassword">Set / Change Password</button>
+            </div>
+            <small class="help-text" style="display:block;margin-top:10px">
+              Lets you sign in with your email and a password instead of Google &mdash; needed for the Arena Watcher tool below, which only supports email/password sign-in.
+            </small>
+          `
+          : `<p class="help-text" style="margin:0">Sign in (top right) to sync your data across devices and use the Arena Watcher tool.</p>`
+      }
     </section>
 
     <section class="card">
