@@ -212,21 +212,25 @@ def sign_in_interactive():
     print("sign in with Google, use Account > 'Set / Change Password' in")
     print("Settings on the website first, then sign in here with that email")
     print("and password.")
-    email = input("Email: ").strip()
-    password = getpass.getpass("Password: ")
-    r = requests.post(
-        f"https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={FIREBASE_API_KEY}",
-        json={"email": email, "password": password, "returnSecureToken": True},
-        timeout=20,
-    )
-    d = r.json()
-    if not r.ok:
-        raise SystemExit(f"Sign-in failed: {d.get('error', {}).get('message', r.text)}")
-    return {
-        "uid": d["localId"],
-        "email": d["email"],
-        "refresh_token": d["refreshToken"],
-    }
+    for attempt in range(3):
+        email = input("Email: ").strip()
+        password = getpass.getpass("Password: ")
+        r = requests.post(
+            f"https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={FIREBASE_API_KEY}",
+            json={"email": email, "password": password, "returnSecureToken": True},
+            timeout=20,
+        )
+        d = r.json()
+        if r.ok:
+            return {
+                "uid": d["localId"],
+                "email": d["email"],
+                "refresh_token": d["refreshToken"],
+            }
+        print(f"Sign-in failed: {d.get('error', {}).get('message', r.text)}")
+        if attempt < 2:
+            print("Let's try again.\n")
+    raise SystemExit("Could not sign in after 3 attempts.")
 
 
 def refresh_id_token(refresh_token):
@@ -480,9 +484,10 @@ def watch(sess: Session, log_path, dry_run=False, once=False):
                         + (f", {record['boxesWon']} box(es)" if record["boxesWon"] else "")
                     )
 
-        cfg["log_offset"] = offset
-        cfg["known_events"] = known
-        save_config(cfg)
+        if not dry_run:
+            cfg["log_offset"] = offset
+            cfg["known_events"] = known
+            save_config(cfg)
 
         if pending:
             if dry_run:
@@ -541,4 +546,14 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except KeyboardInterrupt:
+        print("\nStopped.")
+    except SystemExit as e:
+        if e.code:
+            print(e.code if isinstance(e.code, str) else f"Exited with code {e.code}")
+            input("\nPress Enter to close this window...")
+    except Exception as e:
+        print(f"\nUnexpected error: {e}")
+        input("\nPress Enter to close this window...")

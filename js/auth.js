@@ -52,6 +52,8 @@ const AUTH_ERRORS = {
     "This domain is not authorized in Firebase Authentication settings.",
   CREDENTIAL_TOO_OLD_LOGIN_REQUIRED:
     "For security, please sign out and sign in again before setting a password.",
+  PASSWORD_LOGIN_DISABLED:
+    "Email/password sign-in isn't enabled for this project yet (Firebase Console → Authentication → Sign-in method).",
 };
 
 function friendlyError(code) {
