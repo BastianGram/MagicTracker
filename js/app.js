@@ -227,6 +227,26 @@ document.addEventListener("submit", async (e) => {
   }
 });
 
+function clearSessionsWhere(predicate, label) {
+  const matching = S.sessions.filter(predicate);
+  if (!matching.length) return;
+  const n = matching.length;
+  if (
+    !confirm(
+      `Delete all ${n} ${label}${n === 1 ? "" : "s"}? This can't be undone.`,
+    )
+  ) {
+    return;
+  }
+  const now = Date.now();
+  matching.forEach((x) => {
+    S.del[x.id] = now;
+  });
+  S.sessions = S.sessions.filter((x) => !predicate(x));
+  if (!S.sessions.find((x) => x.id === S.active)) S.active = null;
+  render();
+}
+
 document.addEventListener("click", async (e) => {
   if (e.target.id === "cardModal") {
     ui.modalKey = null;
@@ -407,6 +427,18 @@ document.addEventListener("click", async (e) => {
       S.active = null;
       render();
     }
+  } else if (a === "clearPaperData") {
+    clearSessionsWhere(
+      (x) => sessionPlatform(x) === "paper",
+      "paper draft",
+    );
+  } else if (a === "clearOnlineData") {
+    clearSessionsWhere(
+      (x) => sessionPlatform(x) === "online",
+      "online (Arena) draft",
+    );
+  } else if (a === "clearAllData") {
+    clearSessionsWhere(() => true, "draft (paper and online)");
   } else if (a === "fetchArenaBoxPrice") {
     await triggerFetchArenaBoxPrice();
   } else if (a === "toggleTheme") {

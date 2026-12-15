@@ -343,6 +343,18 @@ export function renderSettingsView() {
         </label>
       </div>
     </section>
+
+    <section class="card">
+      <h2>Danger Zone</h2>
+      <p class="help-text" style="margin:0 0 12px">
+        Permanently deletes drafts. This can&rsquo;t be undone &mdash; export a backup first if you want one. Signed in, the deletion also syncs to your account on other devices.
+      </p>
+      <div class="row-flex" style="flex-wrap:wrap;gap:10px">
+        <button type="button" data-act="clearPaperData">Clear Paper Data (${sessionsFor("paper").length})</button>
+        <button type="button" data-act="clearOnlineData">Clear Online Data (${sessionsFor("online").length})</button>
+        <button type="button" data-act="clearAllData" style="border-color:var(--neg);color:var(--neg)">Clear All Data (${S.sessions.length})</button>
+      </div>
+    </section>
   `;
 }
 
