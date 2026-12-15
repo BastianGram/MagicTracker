@@ -906,7 +906,7 @@ export function renderOverview() {
       b.classList.toggle("active", b.dataset.mode === S.chartMode),
     );
 
-  const viewMode = S.overviewView || "value";
+  const viewMode = S.overviewView || "performance";
   const summaryEl = $("#overviewSummary");
   const titleEl = $("#overviewChartTitle");
   if (titleEl) {
@@ -945,7 +945,9 @@ export function renderOverview() {
 
     $("#overviewToggleBtn").addEventListener("click", () => {
       S.overviewView =
-        (S.overviewView || "value") === "value" ? "performance" : "value";
+        (S.overviewView || "performance") === "performance"
+          ? "value"
+          : "performance";
       save(true);
       renderOverview();
     });
@@ -1080,10 +1082,23 @@ export function renderOverview() {
     `;
 
     const perfPoints = points.filter((p) => p.winPct !== null);
-    if (!perfPoints.length) {
-      $("#chartWrap").innerHTML =
-        `<div class="empty">Enter wins and losses on a draft to chart your win rate over time.</div>`;
+    const MIN_EVENTS_FOR_CHART = 5;
+    if (perfPoints.length < MIN_EVENTS_FOR_CHART) {
+      const remaining = MIN_EVENTS_FOR_CHART - perfPoints.length;
+      $("#chartWrap").innerHTML = perfPoints.length
+        ? `<div class="empty">Log ${remaining} more event${remaining === 1 ? "" : "s"} with a recorded record to see your win rate trend (${perfPoints.length}/${MIN_EVENTS_FOR_CHART} so far).</div>`
+        : `<div class="empty">Enter wins and losses on a draft to chart your win rate over time.</div>`;
     } else {
+      // The cumulative running win rate is extremely noisy over the first
+      // few events (e.g. 1-0 reads as "100%"), so don't plot those points
+      // in cumulative mode -- start the line once it's had a chance to
+      // settle. Per-draft mode isn't a running average, so it's unaffected.
+      const SKIP_CUMULATIVE_LEAD_IN = 3;
+      const chartPoints =
+        S.chartMode === "cumulative"
+          ? perfPoints.slice(SKIP_CUMULATIVE_LEAD_IN)
+          : perfPoints;
+
       const W = 760,
         H = 250,
         padL = 54,
@@ -1093,37 +1108,61 @@ export function renderOverview() {
       const plotW = W - padL - padR;
       const plotH = H - padT - padB;
       const xAt = (i) =>
-        perfPoints.length === 1
+        chartPoints.length === 1
           ? padL + plotW / 2
-          : padL + (i / (perfPoints.length - 1)) * plotW;
-      const yAt = (pct) => padT + plotH - (pct / 100) * plotH;
+          : padL + (i / (chartPoints.length - 1)) * plotW;
 
-      const gridLines = [0, 25, 50, 75, 100]
+      // Zoom the Y-axis to the actual spread of win rates shown, instead of
+      // always spanning the full 0-100% range (e.g. a run of 59-70% results
+      // shouldn't be squashed into the middle third of the chart).
+      const wrValues = chartPoints.map((p) => p.winPct);
+      const rawMin = Math.min(...wrValues);
+      const rawMax = Math.max(...wrValues);
+      const pad = Math.max(5, (rawMax - rawMin) * 0.25);
+      let lo = Math.max(0, Math.floor((rawMin - pad) / 5) * 5);
+      let hi = Math.min(100, Math.ceil((rawMax + pad) / 5) * 5);
+      if (hi - lo < 10) {
+        const mid = (hi + lo) / 2;
+        lo = Math.max(0, mid - 5);
+        hi = Math.min(100, mid + 5);
+      }
+
+      const yAt = (pct) => padT + plotH - ((pct - lo) / (hi - lo)) * plotH;
+
+      const tickCount = 5;
+      const ticks = Array.from(
+        { length: tickCount },
+        (_, i) => lo + (i / (tickCount - 1)) * (hi - lo),
+      );
+      const showBreakeven = lo <= 50 && 50 <= hi;
+      const gridLines = ticks
         .map((pct) => {
           const y = yAt(pct);
-          const isFifty = pct === 50;
-          return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="${isFifty ? "var(--mut)" : "var(--bd)"}" stroke-dasharray="${pct === 0 ? "" : "3,3"}" opacity="${isFifty ? "0.65" : "1"}"/>
-          <text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="var(--mut)" font-size="11">${pct}%</text>`;
+          return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="var(--bd)" stroke-dasharray="3,3"/>
+          <text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="var(--mut)" font-size="11">${Math.round(pct)}%</text>`;
         })
         .join("");
+      const breakevenLine = showBreakeven
+        ? `<line x1="${padL}" y1="${yAt(50).toFixed(1)}" x2="${W - padR}" y2="${yAt(50).toFixed(1)}" stroke="var(--mut)" opacity="0.65"/>`
+        : "";
 
-      const wrCoords = perfPoints
+      const wrCoords = chartPoints
         .map((p, i) => `${xAt(i).toFixed(1)},${yAt(p.winPct).toFixed(1)}`)
         .join(" ");
       const areaCoords =
-        perfPoints.length > 1
-          ? `${xAt(0).toFixed(1)},${yAt(0).toFixed(1)} ${wrCoords} ${xAt(perfPoints.length - 1).toFixed(1)},${yAt(0).toFixed(1)}`
+        chartPoints.length > 1
+          ? `${xAt(0).toFixed(1)},${yAt(lo).toFixed(1)} ${wrCoords} ${xAt(chartPoints.length - 1).toFixed(1)},${yAt(lo).toFixed(1)}`
           : "";
 
-      const step = Math.max(1, Math.ceil(perfPoints.length / 6));
-      const xLabels = perfPoints
+      const step = Math.max(1, Math.ceil(chartPoints.length / 6));
+      const xLabels = chartPoints
         .map((p, i) => {
-          if (i % step !== 0 && i !== perfPoints.length - 1) return "";
+          if (i % step !== 0 && i !== chartPoints.length - 1) return "";
           return `<text x="${xAt(i).toFixed(1)}" y="${H - 10}" text-anchor="middle" fill="var(--mut)" font-size="11">${esc(p.date)}</text>`;
         })
         .join("");
 
-      const dots = perfPoints
+      const dots = chartPoints
         .map((p, i) => {
           const cx = xAt(i).toFixed(1);
           const cy = yAt(p.winPct).toFixed(1);
@@ -1138,14 +1177,15 @@ export function renderOverview() {
         <div id="chartTip" class="chart-tip"></div>
         <svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Match win rate over time">
           ${gridLines}
+          ${breakevenLine}
           ${areaCoords ? `<polygon points="${areaCoords}" fill="var(--acc)" opacity="0.10"/>` : ""}
-          ${perfPoints.length > 1 ? `<polyline fill="none" stroke="var(--acc)" stroke-width="2.5" points="${wrCoords}"/>` : ""}
+          ${chartPoints.length > 1 ? `<polyline fill="none" stroke="var(--acc)" stroke-width="2.5" points="${wrCoords}"/>` : ""}
           ${xLabels}
           ${dots}
         </svg>
         <div class="chart-legend">
           <span><i class="legend-dot" style="background:var(--acc)"></i>Match Win Rate (${S.chartMode === "cumulative" ? "Cumulative" : "Per Draft"})</span>
-          <span><i class="legend-dot" style="background:var(--mut)"></i>50% Break-Even Line</span>
+          ${showBreakeven ? `<span><i class="legend-dot" style="background:var(--mut)"></i>50% Break-Even Line</span>` : ""}
         </div>
       `;
 
@@ -1154,21 +1194,21 @@ export function renderOverview() {
         .querySelectorAll(".chart-pt")
         .forEach((el) => {
           const show = () => {
-            const p = perfPoints[+el.dataset.idx];
+            const p = chartPoints[+el.dataset.idx];
             const wrCls = p.winPct > 50 ? "pos" : p.winPct < 50 ? "neg" : "";
             tip.innerHTML = `<b>${esc(p.name)}</b> <small>(${esc(p.date)})</small><br>
             Draft Record: <b>${esc(p.rec)}</b><br>
             ${S.chartMode === "cumulative" ? `Running Record: <b>${esc(p.cumRec)}</b><br>` : ""}
             Win Rate: <b class="${wrCls}">${p.winPct.toFixed(1)}%</b>`;
             tip.style.display = "block";
-            const pct = +el.dataset.idx / Math.max(1, perfPoints.length - 1);
+            const pct = +el.dataset.idx / Math.max(1, chartPoints.length - 1);
             tip.style.left = pct > 0.65 ? "auto" : Math.max(8, pct * 75) + "%";
             tip.style.right = pct > 0.65 ? "8px" : "auto";
             tip.style.top = "8px";
           };
           el.addEventListener("mouseenter", show);
           el.addEventListener("click", () => {
-            S.active = perfPoints[+el.dataset.idx].id;
+            S.active = chartPoints[+el.dataset.idx].id;
             S.tab = "drafts";
             document.dispatchEvent(new CustomEvent("dvt:rerender"));
           });
