@@ -27,16 +27,30 @@ run with --dry-run and send the output so the parser can be adjusted.
 Setup required in MTG Arena:
   Options -> Account -> turn ON "Detailed Logs (Plugin Support)"
   (Arena will not write the data this tool needs without that setting.)
+
+How it runs (the packaged .exe):
+  Opening it from anywhere signs you in, copies the program to
+  %LOCALAPPDATA%\\Programs\\MagicTrackerArenaWatcher, registers it to start at
+  Windows sign-in and starts it in the background. The downloaded file is not
+  needed after that. Run from source, it just watches in the current terminal.
 """
 
 import argparse
+import ctypes
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
 import time
 import getpass
-from datetime import datetime, timezone
+from datetime import datetime
+
+try:
+    import winreg
+except ImportError:  # not Windows: running from source still works
+    winreg = None
 
 try:
     import requests
@@ -53,7 +67,23 @@ CONFIG_DIR = os.path.join(
 )
 CONFIG_PATH = os.path.join(CONFIG_DIR, "config.json")
 
+BACKGROUND_LOG_PATH = os.path.join(CONFIG_DIR, "watcher.log")
+
+INSTALL_DIR = os.path.join(
+    os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "Programs", APP_NAME
+)
+INSTALL_EXE = os.path.join(INSTALL_DIR, APP_NAME + ".exe")
+RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall" + "\\" + APP_NAME
+
+FROZEN = bool(getattr(sys, "frozen", False)) and winreg is not None
+
 POLL_SECONDS = 5
+RETRY_SECONDS = 30
+
+
+class SignInExpired(Exception):
+    """The saved sign-in no longer works; the user has to sign in again."""
 
 # ---------------------------------------------------------------------------
 # Payout tables -- ported 1:1 from js/views.js (ARENA_EVENTS / getArenaEventDef)
@@ -196,9 +226,12 @@ def load_config():
 
 
 def save_config(cfg):
+    # Write-then-replace, so a shutdown mid-write can't corrupt the sign-in.
     os.makedirs(CONFIG_DIR, exist_ok=True)
-    with open(CONFIG_PATH, "w", encoding="utf-8") as f:
+    tmp = CONFIG_PATH + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
         json.dump(cfg, f, indent=2)
+    os.replace(tmp, CONFIG_PATH)
 
 
 # ---------------------------------------------------------------------------
@@ -241,10 +274,18 @@ def refresh_id_token(refresh_token):
     )
     d = r.json()
     if not r.ok:
-        raise SystemExit(
-            f"Could not refresh sign-in (you may need to sign in again): "
-            f"{d.get('error', {}).get('message', r.text)}"
-        )
+        message = d.get("error", {}).get("message", r.text)
+        if any(
+            code in message
+            for code in (
+                "TOKEN_EXPIRED",
+                "INVALID_REFRESH_TOKEN",
+                "USER_DISABLED",
+                "USER_NOT_FOUND",
+            )
+        ):
+            raise SignInExpired(message)
+        raise RuntimeError(f"Could not refresh sign-in: {message}")
     return d["id_token"], d["refresh_token"]
 
 
@@ -309,7 +350,7 @@ def put_remote_doc(sess: Session, doc):
         timeout=20,
     )
     if not r.ok:
-        raise SystemExit(f"Failed to sync: {r.json().get('error', {}).get('message', r.text)}")
+        raise RuntimeError(f"Failed to sync: HTTP {r.status_code} {r.text[:300]}")
 
 
 def push_sessions(sess: Session, updated_sessions):
@@ -352,12 +393,8 @@ def find_player_log():
     for c in candidates:
         if os.path.isfile(c):
             return c
-    raise SystemExit(
-        "Could not find MTG Arena's Player.log in the usual location:\n  "
-        + "\n  ".join(candidates)
-        + "\nPass --log-path to point at it manually, and make sure Arena has "
-        "been run at least once."
-    )
+    # Arena may not be installed or started yet; watch() waits for the file.
+    return candidates[0] if candidates else "Player.log"
 
 
 def iter_json_objects(text_chunk, carry):
@@ -434,71 +471,404 @@ def make_session_record(event_name, wins, losses, draws):
     return session
 
 
-def watch(sess: Session, log_path, dry_run=False, once=False):
+def log_file_id(st):
+    """Identifies the log file itself. Arena starts a new Player.log on every
+    launch, and it can already be larger than our saved position in the old one."""
+    return f"{st.st_dev}:{st.st_ino}"
+
+
+def watch(sess: Session, log_path, dry_run=False, once=False, wait=None):
+    """Follow the log until stopped. `wait(seconds)` sleeps between polls and
+    returns True when the watcher should stop."""
+    if wait is None:
+        wait = lambda seconds: time.sleep(seconds)
     cfg = sess.cfg
     offset = cfg.get("log_offset", 0)
-    known = cfg.get("known_events", {})  # event_name -> (wins, losses, draws)
-
-    file_size = os.path.getsize(log_path)
-    if file_size < offset:
-        # Log was rotated/cleared (e.g. Arena restarted) -- start over.
-        offset = 0
+    file_id = cfg.get("log_file_id")
+    known = dict(cfg.get("known_events", {}))  # event_name -> [wins, losses, draws]
+    pending = {}  # session id -> newest record that isn't synced yet
+    last_problem = None
 
     print(f"Watching: {log_path}")
-    print("Leave this window open while you play. Ctrl+C to stop.\n")
 
     carry = {"buffer": [], "depth": 0}
 
     while True:
-        file_size = os.path.getsize(log_path)
-        if file_size < offset:
-            offset = 0
-            carry = {"buffer": [], "depth": 0}
+        delay = POLL_SECONDS
+        problem = None
+        try:
+            st = os.stat(log_path)
+            current_id = log_file_id(st)
+            if st.st_size < offset or (file_id and file_id != current_id):
+                offset = 0
+                carry = {"buffer": [], "depth": 0}
+            file_id = current_id
+            chunk = ""
+            if st.st_size > offset:
+                with open(log_path, "r", encoding="utf-8", errors="ignore") as f:
+                    f.seek(offset)
+                    chunk = f.read()
+                    offset = f.tell()
+        except OSError:
+            chunk = ""
+            problem = "Waiting for MTG Arena's log file (has Arena been started yet?)"
 
-        pending = []
-        if file_size > offset:
-            with open(log_path, "r", encoding="utf-8", errors="ignore") as f:
-                f.seek(offset)
-                chunk = f.read()
-                offset = f.tell()
+        for obj in iter_json_objects(chunk, carry):
+            for gate in find_win_loss_gate(obj):
+                event_name = gate.get("EventName") or gate.get("InternalEventName")
+                wins = gate.get("CurrentWins", 0)
+                losses = gate.get("CurrentLosses", 0)
+                draws = gate.get("CurrentDraws", 0)
+                if known.get(event_name) == [wins, losses, draws]:
+                    continue
+                known[event_name] = [wins, losses, draws]
+                record = make_session_record(event_name, wins, losses, draws)
+                if record is None:
+                    print(f"  (ignoring unrecognized event: {event_name})")
+                    continue
+                pending[record["id"]] = record
+                print(
+                    f"  {record['name']}: {wins}-{losses}"
+                    + (f"-{draws}" if draws else "")
+                    + f"  -> {record['gemsWon']}g, {record['packsWon']} packs"
+                    + (f", {record['boxesWon']} box(es)" if record["boxesWon"] else "")
+                )
 
-            for obj in iter_json_objects(chunk, carry):
-                for gate in find_win_loss_gate(obj):
-                    event_name = gate.get("EventName") or gate.get("InternalEventName")
-                    wins = gate.get("CurrentWins", 0)
-                    losses = gate.get("CurrentLosses", 0)
-                    draws = gate.get("CurrentDraws", 0)
-                    prev = known.get(event_name)
-                    if prev == [wins, losses, draws]:
-                        continue
-                    known[event_name] = [wins, losses, draws]
-                    record = make_session_record(event_name, wins, losses, draws)
-                    if record is None:
-                        print(f"  (ignoring unrecognized event: {event_name})")
-                        continue
-                    pending.append(record)
-                    print(
-                        f"  {record['name']}: {wins}-{losses}"
-                        + (f"-{draws}" if draws else "")
-                        + f"  -> {record['gemsWon']}g, {record['packsWon']} packs"
-                        + (f", {record['boxesWon']} box(es)" if record["boxesWon"] else "")
-                    )
+        if pending and dry_run:
+            print(f"[dry-run] would sync {len(pending)} session update(s), skipping push.\n")
+            pending.clear()
+        elif pending:
+            try:
+                push_sessions(sess, list(pending.values()))
+                print(f"Synced {len(pending)} session update(s) to MagicTracker.\n")
+                pending.clear()
+            except SignInExpired:
+                raise
+            except Exception as e:  # offline, server trouble: keep and retry
+                if once:
+                    raise
+                problem = f"Could not sync, will keep trying: {e}"
+                delay = RETRY_SECONDS
 
-        if not dry_run:
-            cfg["log_offset"] = offset
-            cfg["known_events"] = known
+        # Only move the saved position once everything up to it is synced, so
+        # results survive a shutdown while offline.
+        if not dry_run and not pending:
+            progress = {
+                "log_offset": offset,
+                "log_file_id": file_id,
+                "known_events": dict(known),
+            }
+            if any(cfg.get(k) != v for k, v in progress.items()):
+                cfg.update(progress)
+                try:
+                    save_config(cfg)
+                except OSError as e:
+                    problem = f"Could not save progress, will keep trying: {e}"
+                    for k in progress:
+                        cfg.pop(k, None)
+
+        if problem and problem != last_problem:
+            print(problem)
+        last_problem = problem
+
+        if once or wait(delay):
+            break
+
+
+# ---------------------------------------------------------------------------
+# Windows integration: background process, start at sign-in, uninstall
+# ---------------------------------------------------------------------------
+
+MUTEX_NAME = "Local\\" + APP_NAME + ".running"
+STOP_EVENT_NAME = "Local\\" + APP_NAME + ".stop"
+WAIT_OBJECT_0 = 0
+WAIT_ABANDONED = 0x80
+
+if winreg:
+    from ctypes import wintypes
+
+    _k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    _k32.CreateMutexW.argtypes = [wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR]
+    _k32.CreateMutexW.restype = wintypes.HANDLE
+    _k32.CreateEventW.argtypes = [
+        wintypes.LPVOID, wintypes.BOOL, wintypes.BOOL, wintypes.LPCWSTR,
+    ]
+    _k32.CreateEventW.restype = wintypes.HANDLE
+    _k32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    _k32.WaitForSingleObject.restype = wintypes.DWORD
+    for _name in ("SetEvent", "ResetEvent", "ReleaseMutex", "CloseHandle"):
+        getattr(_k32, _name).argtypes = [wintypes.HANDLE]
+
+
+class SingleInstance:
+    """Makes sure only one watcher syncs at a time, and lets a newly opened
+    copy ask the running one to stop (for updates, sign-out and uninstall)."""
+
+    def __init__(self):
+        self.mutex = _k32.CreateMutexW(None, False, MUTEX_NAME)
+        self.stop_event = _k32.CreateEventW(None, True, False, STOP_EVENT_NAME)
+
+    def acquire(self, timeout=0):
+        result = _k32.WaitForSingleObject(self.mutex, int(timeout * 1000))
+        return result in (WAIT_OBJECT_0, WAIT_ABANDONED)
+
+    def take_over(self):
+        """Stop a running watcher, if any, and become the single instance."""
+        if self.acquire():
+            return
+        _k32.SetEvent(self.stop_event)
+        try:
+            # Long enough for a sync that is already under way to finish.
+            if not self.acquire(timeout=70):
+                raise SystemExit(
+                    "The Arena Watcher that's already running didn't stop. "
+                    "Restart your PC and try again."
+                )
+        finally:
+            _k32.ResetEvent(self.stop_event)
+
+    def release(self):
+        _k32.ReleaseMutex(self.mutex)
+
+    def wait(self, seconds):
+        return (
+            _k32.WaitForSingleObject(self.stop_event, int(seconds * 1000))
+            == WAIT_OBJECT_0
+        )
+
+
+def open_console():
+    """The .exe is built without a console so nothing flashes up at sign-in;
+    open one for the parts where the user types or reads something."""
+    _k32.AllocConsole()
+    _k32.SetConsoleTitleW("MagicTracker Arena Watcher")
+    sys.stdin = sys.__stdin__ = open("CONIN$", "r", encoding="utf-8")
+    sys.stdout = sys.__stdout__ = open("CONOUT$", "w", encoding="utf-8", buffering=1)
+    sys.stderr = sys.__stderr__ = sys.stdout
+
+
+def open_background_log():
+    os.makedirs(CONFIG_DIR, exist_ok=True)
+    try:
+        too_big = os.path.getsize(BACKGROUND_LOG_PATH) > 1_000_000
+    except OSError:
+        too_big = False
+    sys.stdout = sys.stderr = open(
+        BACKGROUND_LOG_PATH, "w" if too_big else "a", encoding="utf-8", buffering=1
+    )
+    print(f"--- started {datetime.now():%Y-%m-%d %H:%M:%S}")
+
+
+def spawn(*args):
+    """Start the installed copy independently of this process."""
+    env = dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1")
+    subprocess.Popen(
+        [INSTALL_EXE, *args],
+        cwd=os.path.expanduser("~"),
+        env=env,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        close_fds=True,
+    )
+
+
+def is_installed_copy():
+    return os.path.normcase(os.path.abspath(sys.executable)) == os.path.normcase(
+        os.path.abspath(INSTALL_EXE)
+    )
+
+
+def install():
+    """Copy this .exe to its permanent home and start it at Windows sign-in.
+    Call while holding the single-instance lock, so the old copy isn't in use."""
+    if not is_installed_copy():
+        os.makedirs(INSTALL_DIR, exist_ok=True)
+        tmp = INSTALL_EXE + ".new"
+        # copyfile, not copy2: only the contents, without the "downloaded from
+        # the internet" mark that would bring up a warning at every sign-in.
+        shutil.copyfile(sys.executable, tmp)
+        for attempt in range(20):
+            try:
+                os.replace(tmp, INSTALL_EXE)
+                break
+            except PermissionError:  # the old copy is still shutting down
+                if attempt == 19:
+                    raise
+                time.sleep(0.5)
+
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as key:
+        winreg.SetValueEx(
+            key, APP_NAME, 0, winreg.REG_SZ, f'"{INSTALL_EXE}" --background'
+        )
+    # Lists it under Windows Settings > Apps, so it can be removed normally.
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY) as key:
+        for name, value in {
+            "DisplayName": "MagicTracker Arena Watcher",
+            "DisplayIcon": INSTALL_EXE,
+            "InstallLocation": INSTALL_DIR,
+            "UninstallString": f'"{INSTALL_EXE}" --uninstall',
+        }.items():
+            winreg.SetValueEx(key, name, 0, winreg.REG_SZ, value)
+        for name in ("NoModify", "NoRepair"):
+            winreg.SetValueEx(key, name, 0, winreg.REG_DWORD, 1)
+
+
+def uninstall():
+    """Undo install(). The sign-in in CONFIG_DIR is removed too."""
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as key:
+        try:
+            winreg.DeleteValue(key, APP_NAME)
+        except FileNotFoundError:
+            pass
+    try:
+        winreg.DeleteKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY)
+    except FileNotFoundError:
+        pass
+    for path in (CONFIG_PATH, BACKGROUND_LOG_PATH):
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+    if is_installed_copy():
+        # A running .exe can't delete itself, so let cmd keep trying (for up to
+        # ten minutes) until this window has been closed.
+        subprocess.Popen(
+            f'cmd /c (for /l %i in (1,1,300) do @if exist "{INSTALL_EXE}" '
+            f'(ping -n 3 127.0.0.1 >nul & del /q "{INSTALL_EXE}" 2>nul)) '
+            f'& rmdir "{INSTALL_DIR}"',
+            cwd=os.path.expanduser("~"),
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        )
+    else:
+        try:
+            os.remove(INSTALL_EXE)
+            os.rmdir(INSTALL_DIR)
+        except OSError:
+            pass
+
+
+def ask_to_sign_in_again():
+    MB_OKCANCEL, MB_ICONWARNING, IDOK = 0x1, 0x30, 1
+    answer = ctypes.windll.user32.MessageBoxW(
+        None,
+        "Your MagicTracker sign-in has expired, so Arena results aren't being "
+        "saved.\n\nPress OK to sign in again.",
+        "MagicTracker Arena Watcher",
+        MB_OKCANCEL | MB_ICONWARNING,
+    )
+    if answer == IDOK:
+        spawn()
+
+
+def run_background():
+    instance = SingleInstance()
+    # The copy that started us may still be closing, so give it a moment.
+    if not instance.acquire(timeout=10):
+        return
+    open_background_log()
+    cfg = load_config()
+    if "refresh_token" not in cfg or "uid" not in cfg:
+        print("Not signed in; nothing to do.")
+        return
+    log_path = cfg.get("log_path") or find_player_log()
+    while True:
+        try:
+            watch(Session(cfg), log_path, wait=instance.wait)
+            print("Stopped.")
+            return
+        except SignInExpired as e:
+            print(f"Sign-in expired: {e}")
+            cfg.pop("refresh_token", None)
+            save_config(cfg)
+            instance.release()
+            ask_to_sign_in_again()
+            return
+        except Exception as e:  # nobody is there to restart it, so carry on
+            print(f"Unexpected error, restarting: {e!r}")
+            if instance.wait(RETRY_SECONDS):
+                return
+            cfg = load_config() or cfg
+
+
+# ---------------------------------------------------------------------------
+# Entry point
+# ---------------------------------------------------------------------------
+
+
+def run_interactive(args):
+    """Everything that happens in a visible window."""
+    installs = FROZEN and not (args.dry_run or args.once)
+
+    if args.uninstall:
+        if not FROZEN:
+            raise SystemExit("--uninstall only applies to the packaged .exe.")
+        SingleInstance().take_over()
+        uninstall()
+        print("MagicTracker Arena Watcher has been removed from this PC.")
+        return
+
+    # A dry run changes nothing, so it can run next to the background watcher.
+    instance = None
+    if FROZEN and not args.dry_run:
+        instance = SingleInstance()
+        instance.take_over()
+
+    cfg = load_config()
+
+    if args.sign_out:
+        save_config({})
+        print("Signed out locally. Run again to sign in to a different account.")
+        return
+
+    if args.reset:
+        for key in ("log_offset", "log_file_id", "known_events"):
+            cfg.pop(key, None)
+        if not args.dry_run:
             save_config(cfg)
 
-        if pending:
-            if dry_run:
-                print(f"[dry-run] would sync {len(pending)} session update(s), skipping push.\n")
-            else:
-                push_sessions(sess, pending)
-                print(f"Synced {len(pending)} session update(s) to MagicTracker.\n")
+    if not args.dry_run and ("refresh_token" not in cfg or "uid" not in cfg):
+        auth = sign_in_interactive()
+        cfg.update(auth)
+        save_config(cfg)
+        print(f"Signed in as {auth['email']}.\n")
 
-        if once:
-            break
-        time.sleep(POLL_SECONDS)
+    if installs:
+        if args.log_path:
+            cfg["log_path"] = os.path.abspath(args.log_path)
+            save_config(cfg)
+        install()
+        instance.release()
+        spawn("--background")
+        print("All set! The Arena Watcher is now running in the background and")
+        print("will start by itself every time you sign in to Windows.")
+        print("\nYou can close this window and delete the file you downloaded.")
+        print("To remove it later: Windows Settings > Apps > MagicTracker Arena Watcher.")
+        return
+
+    log_path = args.log_path or cfg.get("log_path") or find_player_log()
+    if not args.once:
+        print("Leave this window open while you play. Ctrl+C to stop.\n")
+    try:
+        watch(Session(cfg), log_path, dry_run=args.dry_run, once=args.once)
+    except SignInExpired:
+        cfg.pop("refresh_token", None)
+        save_config(cfg)
+        raise SystemExit("Your sign-in has expired. Run this again to sign in.")
+    finally:
+        if instance and starts_with_windows():
+            instance.release()
+            spawn("--background")
+
+
+def starts_with_windows():
+    """Whether the watcher is set to start at Windows sign-in."""
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as key:
+            winreg.QueryValueEx(key, APP_NAME)
+            return os.path.isfile(INSTALL_EXE)
+    except OSError:
+        return False
 
 
 def main():
@@ -516,44 +886,39 @@ def main():
     parser.add_argument(
         "--sign-out", action="store_true", help="Forget the saved sign-in and exit"
     )
-    args = parser.parse_args()
+    parser.add_argument(
+        "--uninstall", action="store_true",
+        help="Stop starting with Windows and remove the installed copy",
+    )
+    parser.add_argument("--background", action="store_true", help=argparse.SUPPRESS)
 
-    cfg = load_config()
-
-    if args.sign_out:
-        save_config({})
-        print("Signed out locally. Run again to sign in to a different account.")
+    if FROZEN and "--background" in sys.argv[1:]:
+        run_background()
         return
 
-    if args.reset:
-        cfg.pop("log_offset", None)
-        cfg.pop("known_events", None)
-        save_config(cfg)
-
-    if "refresh_token" not in cfg or "uid" not in cfg:
-        auth = sign_in_interactive()
-        cfg.update(auth)
-        save_config(cfg)
-        print(f"Signed in as {auth['email']}.\n")
-
-    sess = Session(cfg)
-    log_path = args.log_path or find_player_log()
-
+    if FROZEN:
+        open_console()
+    keep_open = FROZEN
     try:
-        watch(sess, log_path, dry_run=args.dry_run, once=args.once)
+        run_interactive(parser.parse_args())
     except KeyboardInterrupt:
         print("\nStopped.")
+        keep_open = False
+    except SystemExit as e:
+        if e.code and isinstance(e.code, str):
+            print(e.code)
+        if not FROZEN:
+            sys.exit(1 if e.code else 0)
+    except Exception as e:
+        print(f"\nUnexpected error: {e}")
+        if not FROZEN:
+            sys.exit(1)
+    if keep_open:
+        try:
+            input("\nPress Enter to close this window...")
+        except (EOFError, KeyboardInterrupt):
+            pass
 
 
 if __name__ == "__main__":
-    try:
-        main()
-    except KeyboardInterrupt:
-        print("\nStopped.")
-    except SystemExit as e:
-        if e.code:
-            print(e.code if isinstance(e.code, str) else f"Exited with code {e.code}")
-            input("\nPress Enter to close this window...")
-    except Exception as e:
-        print(f"\nUnexpected error: {e}")
-        input("\nPress Enter to close this window...")
+    main()

@@ -340,7 +340,7 @@ export function renderSettingsView() {
     <section class="card">
       <h2>Auto-Tracking (Windows)</h2>
       <p class="help-text" style="margin:0 0 12px">
-        A small background tool that watches MTG Arena while you play and syncs Premier/Quick/Traditional Draft and Arena Direct results to this account automatically &mdash; no manual entry.
+        A small background tool that starts with Windows, watches MTG Arena while you play and syncs Premier/Quick/Traditional Draft and Arena Direct results to this account automatically &mdash; no manual entry.
       </p>
       <div class="row-flex" style="flex-wrap:wrap;gap:10px;align-items:center">
         <button type="button" class="primary" onclick="this.nextElementSibling.click()">Download Arena Watcher (.exe)</button>
@@ -348,7 +348,7 @@ export function renderSettingsView() {
         <a href="https://github.com/BastianGram/MagicTracker/blob/main/arena-watcher/README.md" target="_blank" rel="noopener">Setup instructions</a>
       </div>
       <small class="help-text" style="display:block;margin-top:10px">
-        Requires Windows. Before running it, enable <b>Options &rarr; Account &rarr; Detailed Logs (Plugin Support)</b> in Arena, then sign in with your MagicTracker email/password when it asks (Google sign-in isn&rsquo;t supported there).
+        Requires Windows. Before running it, enable <b>Options &rarr; Account &rarr; Detailed Logs (Plugin Support)</b> in Arena, then sign in with your MagicTracker email/password when it asks (Google sign-in isn&rsquo;t supported there). You only do this once, and can delete the downloaded file afterwards.
       </small>
     </section>
 

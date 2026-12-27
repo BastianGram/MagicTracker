@@ -22,15 +22,26 @@ be added later if useful.
 
 1. In MTG Arena: **Options → Account → turn ON "Detailed Logs (Plugin
    Support)"**. Arena won't write the data this tool needs without it.
-2. Download `MagicTrackerArenaWatcher.exe` and run it. A console window opens.
+2. Download `MagicTrackerArenaWatcher.exe` and open it, from any folder. A
+   setup window opens.
 3. First run asks for your MagicTracker email/password (the same sign-in you
    use on the website) and signs you in. **Only email/password sign-in is
    supported** — if you normally use "Sign in with Google," go to
    **Settings → Account → Set / Change Password** on the website first (one
    time), then use that email/password here.
-4. After that, just leave it running in the background while you play. It
-   checks the log every few seconds and syncs automatically — no need to
-   sign in again on future runs.
+4. That's it. You can close the window and delete the downloaded file. The
+   watcher keeps running in the background without a window, and starts by
+   itself every time you sign in to Windows.
+
+Setup copies the program to
+`%LOCALAPPDATA%\Programs\MagicTrackerArenaWatcher`, which is why it doesn't
+matter where you downloaded it. If you're offline while playing, results are
+synced once you're back online.
+
+**Updating:** download the new version and open it; it replaces the old one.
+**Turning autostart off:** Windows Settings → Apps → Startup.
+**Removing it:** Windows Settings → Apps → Installed apps → MagicTracker Arena
+Watcher → Uninstall.
 
 Your password is never stored — only a long-lived sign-in token, saved
 locally at `%APPDATA%\MagicTrackerArenaWatcher\config.json`. Treat that file
@@ -41,7 +52,7 @@ to forget it.
 ## Options
 
 ```
-MagicTrackerArenaWatcher.exe [--log-path PATH] [--dry-run] [--once] [--reset] [--sign-out]
+MagicTrackerArenaWatcher.exe [--log-path PATH] [--dry-run] [--once] [--reset] [--sign-out] [--uninstall]
 ```
 
 - `--dry-run` — parse and print what it would sync, without actually syncing.
@@ -52,6 +63,11 @@ MagicTrackerArenaWatcher.exe [--log-path PATH] [--dry-run] [--once] [--reset] [-
 - `--reset` — forget the saved read position and re-scan the whole log file
   from the start (e.g. if you think something was missed).
 - `--sign-out` — forget the saved sign-in.
+- `--uninstall` — stop starting with Windows, and remove the installed program
+  and the saved sign-in.
+
+What the background watcher does is written to
+`%APPDATA%\MagicTrackerArenaWatcher\watcher.log`.
 
 ## If events aren't showing up
 
@@ -68,7 +84,7 @@ The source is `arena_watcher.py` (depends only on `requests`). To build the
 
 ```powershell
 pip install -r requirements.txt pyinstaller
-pyinstaller --onefile --console --name MagicTrackerArenaWatcher arena_watcher.py
+pyinstaller --onefile --noconsole --name MagicTrackerArenaWatcher arena_watcher.py
 ```
 
 The output lands in `dist/MagicTrackerArenaWatcher.exe`.
